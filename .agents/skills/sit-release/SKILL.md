@@ -39,8 +39,10 @@ each external write confirm that the user's request covers that operation.
   Run `npm run check`. Inspect `git status --short -- src/tools/viewer/dist`
   for changed or untracked assets. Resolve any drift, commit the reviewed
   candidate and record its SHA. Check CI for that revision when available.
-- From a clean candidate, run `npm pack --json --pack-destination TEMP` outside
-  the output tree (use an absolute temporary destination). Record filename
+- From the clean repository root, run `npm pack --ignore-scripts --json --pack-destination TEMP`
+  with an absolute temporary destination. The current prepare hook only installs
+  Husky and can prefix the JSON with log text. Recheck lifecycle hooks before
+  skipping them if the package starts building during packing. Record filename
   and integrity. Expect CLI, exports, Viewer dist and demo bot, excluding
   client sources, caches, secrets and local data. In an empty temporary project
   run `npm init -y` and `npm install --save-dev ARCHIVE` with scripts enabled.

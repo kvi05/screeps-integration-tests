@@ -19,8 +19,8 @@ materialization → tick loop → observers → assertions → reports. On top o
   (React 18 + Vite, Canvas 2D, SSE), live controls, replay, snapshots.
 - **Metrics pipeline** — collect → report → assertions → CSV export.
 - **Fixtures** — room fixtures with overrides, memory fixtures.
-- **Agent workflow** — backlog convention, conductor/implementer/reviewer
-  roles, skills (`.github/skills/`).
+- **Agent workflow** — [project instructions](./AGENTS.md), local backlog,
+  conductor/implementer/reviewer roles and the [release skill](./.agents/skills/sit-release/SKILL.md).
 
 ## Now — active epics
 

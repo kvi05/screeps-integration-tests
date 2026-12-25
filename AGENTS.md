@@ -3,8 +3,10 @@
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) and the relevant section of the
 [architecture guide](./docs/INTEGRATION-TESTS.md) before changing a contract.
 Check the implementation and its tests when a guide disagrees with behavior.
-Use [ROADMAP.md](./ROADMAP.md) for priorities. Keep local plans, memory and
-credentials out of Git and the npm package.
+Use [ROADMAP.md](./ROADMAP.md) for priorities. Version project agent instructions,
+skills, configuration and shared project memory with the code. Review them for
+private data before staging. Keep credentials, personal notes and the local
+backlog out of Git. Exclude agent files from the npm package.
 
 ## Keep dependencies pointing inward
 
@@ -44,7 +46,7 @@ failure, cancellation, restart and late messages as applicable.
 1. Cover the changed contract and a relevant failure case. Use Jest in
    `tests/`, real scenarios in `examples/scenarios/` and Vitest for the client.
 2. Update affected docs, runnable examples, JSDoc, this file and relevant
-   `.agents/skills/*/SKILL.md` instructions or scripts **in the same change**.
+   skills under `.agents/skills/` or `.github/skills/` **in the same change**.
    Check callers on both sides of any changed interface. Do not edit unrelated
    guides or create empty skills.
    - Public API and fixtures → [API](./docs/API-REFERENCE.md), [fixtures](./docs/FIXTURES-GUIDE.md), [examples](./docs/EXAMPLES.md), [multi-room](./docs/MULTI-ROOM-GUIDE.md).
