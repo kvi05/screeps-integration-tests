@@ -6,7 +6,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ScreepsServer } = require('@cool-andre/screeps-server-mockup');
 const { createStorageAdapter } = require('./storageAdapter');
 const { loadBotModules } = require('./loadBot');
 const { getFreePort } = require('./port');
@@ -77,6 +76,23 @@ async function prepareServer(opts) {
     // engine process (fail loud, fail early).
     ensureEngineSnapshotCompat();
 
+    // Load native modules only when starting a server, after the snapshot check.
+    let ScreepsServer;
+    try {
+        ({ ScreepsServer } = require('@cool-andre/screeps-server-mockup'));
+    } catch (error) {
+        if (
+            error.code === 'ERR_DLOPEN_FAILED' ||
+            /No native build was found|Cannot find module ['"](?:isolated-vm|[^'"]*[/\\]native(?:\.node)?)['"]/i.test(
+                error.message,
+            )
+        ) {
+            const failure = new FrameworkError('SERVER_BUILD_INCOMPLETE');
+            failure.cause = error;
+            throw failure;
+        }
+        throw error;
+    }
     const cacheDir = opts.cacheDir || path.join(__dirname, '..', '.cache', String(process.pid));
 
     // screeps-server-mockup writes logs to ./server/logs relative to cwd.

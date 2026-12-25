@@ -77,6 +77,8 @@ jobs:
               run: npm run viewer:build
               env:
                   HUSKY: 0
+            - name: Check committed Viewer assets
+              run: git diff --exit-code --stat -- src/tools/viewer/dist
             - run: npm test
             - run: npm run viewer:test
 
@@ -106,3 +108,13 @@ jobs:
               env:
                   HUSKY: 0
             - run: npm run test:integration
+            - name: Test the npm archive in an empty bot project
+              env:
+                  HUSKY: 0
+              run: |
+                  archive="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+                  cd "$(mktemp -d)"
+                  npm init -y
+                  npm install --no-audit --no-fund --save-dev "$RUNNER_TEMP/$archive"
+                  node "$GITHUB_WORKSPACE/scripts/check-package.js" node_modules/screeps-integration-tests
+                  ./node_modules/.bin/sit demo

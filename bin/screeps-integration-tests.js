@@ -21,7 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { fork, spawn } = require('child_process');
-const treeKill = require('tree-kill');
+let treeKill;
 const { once } = require('events');
 
 const { resolveConfig, printHelpAndExit, printVersionAndExit } = require('../src/lib/config/config');
@@ -685,6 +685,20 @@ async function main() {
         } else {
             console.error('[runner] Config error:', err.message);
         }
+        process.exit(1);
+    }
+
+    // Keep --help and --version available even after an interrupted npm install.
+    try {
+        treeKill = require('tree-kill');
+    } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') {
+            throw error;
+        }
+        const checkout = fs.existsSync(path.join(__dirname, '..', 'scripts', 'setup.js'));
+        console.error('[runner] Dependencies are missing. The installation may have stopped early.');
+        console.error(checkout ? 'Run npm run setup in this repository.' : 'Run npm install in your bot project.');
+        console.error('The local server requires Python 3 and a C++ compiler.');
         process.exit(1);
     }
 

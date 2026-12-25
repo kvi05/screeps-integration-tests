@@ -39,9 +39,43 @@ in `screeps-integration.config.js`. Full schema — in
 
 ### Requirements
 
-- Node.js >= 22.12.0
+- Node.js >= 22.12.0 (24 LTS recommended)
 - npm >= 10.8.2
-- Your bot code: a folder with Screeps modules
+- Git
+- Python 3 and a C++ toolchain for the local Screeps server
+
+The mockup package ships compiled JavaScript. During installation,
+`node-gyp` builds the server's native PathFinder (`@screeps/driver`) and
+`isolated-vm` on your machine. Both batch tests and Viewer use this server.
+The Viewer UI itself is already built.
+
+| Platform        | Install before running npm                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows         | Install Python 3 and [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). Select **Desktop development with C++** with MSVC and the Windows SDK. VS Code alone does not include them. |
+| Debian / Ubuntu | `sudo apt install git python3 build-essential`                                                                                                                                                                            |
+| macOS           | Install Python 3 and run `xcode-select --install` for the Command Line Tools.                                                                                                                                             |
+
+Open a new terminal. Check `git --version` and `python --version` (or
+`python3 --version`). For other platforms or multiple Python installations,
+see the [node-gyp setup guide](https://github.com/nodejs/node-gyp#installation).
+
+#### If installation fails
+
+Look for the first matching line in npm's output. `npm error code 1` alone
+only means that a command failed.
+
+| Message                                                                      | What to do                                                                                                                         |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `gyp ERR! find VS` or `Could not find any Visual Studio installation to use` | Open Visual Studio Installer, choose **Modify** and add the C++ workload above.                                                    |
+| `gyp ERR! find Python`                                                       | Install Python 3 or configure [which interpreter node-gyp uses](https://github.com/nodejs/node-gyp#configuring-python-dependency). |
+| `not found: make` or `g++: No such file`                                     | Install the compiler and Make for your OS.                                                                                         |
+| `ECONNRESET` or TLS handshake failure                                        | Check connectivity with `npm ping` and review VPN or proxy settings.                                                               |
+| Missing `native.node`, `No native build was found` or `NODE_MODULE_VERSION`  | Check the toolchain and Node version. If the install completed, run `npm rebuild` with install scripts enabled.                    |
+
+After fixing the problem, retry the install command below in your bot project.
+In a clone of this framework, use `npm run setup` instead. It runs `npm ci`
+and summarizes known build failures. Running `npm install` or `npm ci` directly
+shows npm's original output. Avoid `--ignore-scripts` for a working server.
 
 ### Install the package
 
@@ -50,6 +84,18 @@ In the bot's repository:
 ```bash
 npm install --save-dev screeps-integration-tests
 ```
+
+The next release includes a bot, a smoke scenario and the built Viewer. To
+try them before creating your own `dist/`, `scenarios/` or config, run:
+
+```bash
+npx sit demo
+npx sit demo --viewer
+```
+
+Look for `PASS: smoke-empty` in batch mode. In live mode open the printed URL
+and inspect `Memory.tick`. End the session with Ctrl+C. For the published
+3.0.0 CLI, continue with the manual setup below.
 
 ### Create a config (optional)
 

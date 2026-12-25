@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `npm run setup` explains common native build failures in a checkout.
+  The CLI now reports incomplete server builds with platform-specific setup instructions.
+
+- `npx sit demo` runs the bundled bot and smoke scenario without project setup.
+  Add `--viewer` to inspect the same run in the prebuilt UI.
+
 PR #44 [Feature/viewer poc](https://github.com/kvi05/screeps-integration-tests/pull/44)
 
 - **Viewer — browser-based room visualisation (PoC).** A new `--viewer` mode that

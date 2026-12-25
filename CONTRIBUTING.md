@@ -5,13 +5,23 @@ environment, follow conventions, and submit changes.
 
 ## Development setup
 
-**Prerequisites:** Node.js ≥ 22.12, git.
+Use Node.js 24 LTS for development. Install Git and the
+[native server prerequisites](./docs/GETTING-STARTED.md#requirements).
 
 ```bash
 git clone https://github.com/kvi05/screeps-integration-tests.git
 cd screeps-integration-tests
-npm ci          # use ci, not install — we track package-lock.json
+npm run setup   # runs npm ci using the tracked package-lock.json
+node bin/screeps-integration-tests.js demo
 ```
+
+After changing the Viewer client, run `npm run viewer:build` and commit
+`src/tools/viewer/dist/` alongside the source. The npm package ships the
+generated files and the example bot, and excludes the Vite project.
+
+`npm run setup` works before dependencies are installed. It explains common
+Python and C++ detection failures and prints the npm log path when available.
+Run `npm ci` directly for the full installer output.
 
 **Engine snapshot after Node.js upgrades.** `@screeps/driver` ships a
 prebuilt V8 snapshot that only works with the exact V8 version it was built

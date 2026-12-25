@@ -27,13 +27,10 @@ The CLI prints the URL (a free port is picked automatically; pin it with
 `--viewerPort 3100` or `viewerPort` in the config) and blocks until
 `Ctrl+C`.
 
-> **First run fails with "Viewer UI is not built"?** The UI is a prebuilt
-> Vite bundle in `src/tools/viewer/dist/`, and the bundle is **not** published
-> to npm — it is built on the user side. In a repo checkout:
-> `npm run viewer:build`. From the npm package, build the client inside
-> `node_modules/screeps-integration-tests/src/tools/viewer/client`
-> (`npm install && npm run build`) — the exact commands are printed by the
-> error.
+The checkout and the next npm release include the built UI in
+`src/tools/viewer/dist/`. Use `npx sit demo --viewer` to try it with a
+bundled bot. Only contributors editing the UI need the Vite client dependencies.
+The published 3.0.0 package predates Viewer support.
 
 ## Screens and panels
 
@@ -99,9 +96,9 @@ tooltips. The same data is available headless via `GET /api/stats`.
 
 ## Troubleshooting
 
-| Symptom                                | Fix                                                                    |
-| -------------------------------------- | ---------------------------------------------------------------------- |
-| `Viewer UI is not built` on `--viewer` | Build the client: `npm run viewer:build` (repo) or inside node_modules |
-| Browser shows 404 / blank page         | Same — the prebuilt bundle is missing                                  |
-| Dev server loads but no data           | `SIT_VIEWER_PORT` doesn't match the UI server port                     |
-| Port already in use                    | Pass `--viewerPort <free-port>` or clear `viewerPort`                  |
+| Symptom                                | Fix                                                               |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `Viewer UI is not built` on `--viewer` | Reinstall the package or run `npm run viewer:build` in a checkout |
+| Browser shows 404 / blank page         | Same — the prebuilt bundle is missing                             |
+| Dev server loads but no data           | `SIT_VIEWER_PORT` doesn't match the UI server port                |
+| Port already in use                    | Pass `--viewerPort <free-port>` or clear `viewerPort`             |

@@ -19,6 +19,7 @@ const GROUPS = [
     {
         title: 'Unified — daily drivers',
         items: [
+            ['setup', 'install dependencies with npm ci and explain native build errors'],
             ['help', 'this catalog'],
             ['check', 'full pipeline: lint → format:check → viewer build → unit → integration → viewer tests'],
             ['test', 'Jest unit tests for the framework'],

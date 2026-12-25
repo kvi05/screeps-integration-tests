@@ -5,7 +5,7 @@
 [![node](https://img.shields.io/badge/node-%E2%89%A522.12-brightgreen.svg)](https://nodejs.org/)
 
 A local environment for testing and debugging [Screeps](https://screeps.com/)
-bots, built on [screeps-server-mockup](https://github.com/screepers/screeps-server-mockup)
+bots, built on [@cool-andre/screeps-server-mockup](https://github.com/kvi05/screeps-server-mockup)
 — no game subscription needed. It does three things:
 
 1. **Automated integration tests for CI.** Declare the world in one call, run
@@ -103,14 +103,31 @@ Full reference: [API-REFERENCE § world.*](./docs/API-REFERENCE.md#2-worldinstan
 
 ## Quick start
 
+**Install Python 3 and a C++ compiler before running npm.**
+The local server compiles native modules on your machine.
+On Windows, select **Desktop development with C++** in Visual
+Studio Build Tools. See [setup by OS and common npm errors](./docs/GETTING-STARTED.md#requirements).
+
+**In a bot project**, try the bundled bot before configuring your own:
+
 ```bash
 npm install --save-dev screeps-integration-tests
-npx screeps-integration-tests --only smoke-empty
+npx sit demo
+npx sit demo --viewer
 ```
 
-For the full path from install to your first `PASS` — including how to point
-the framework at your bot's compiled code — \
-see [GETTING-STARTED.md](./docs/GETTING-STARTED.md).
+**In a clone of this repository**, run the same demo directly:
+
+```bash
+npm run setup
+node bin/screeps-integration-tests.js demo
+npm run viewer
+```
+
+The demo runs `smoke-empty` for 30 ticks with a minimal bot that records
+`Game.time` in Memory. The Viewer is ready to use. Open the URL printed by
+the CLI. In a checkout, `npm run viewer` opens the Scenario Manager with
+all examples. To test your own bot, follow [Getting started](./docs/GETTING-STARTED.md).
 
 ## CLI
 
@@ -144,7 +161,9 @@ differs from batch runs — and when to use which — see
 | [API-REFERENCE.md](./docs/API-REFERENCE.md)         | Full `createWorld`, `spec`, `world.*`, assertions, metrics reference |
 | [FIXTURES-GUIDE.md](./docs/FIXTURES-GUIDE.md)       | Room and memory fixtures, overrides, when to use which               |
 | [EXAMPLES.md](./docs/EXAMPLES.md)                   | Ready-made recipes: smoke, defense, metrics, multi-world             |
-| [MULTI-ROOM-GUIDE.md](./docs/MULTI-ROOM-GUIDE.md)   | Multiple rooms and bots in one scenario                              |     | [RUN-MODES.md](./docs/RUN-MODES.md) | Batch vs live (viewer) mode: what each is for, feature comparison |     | [VIEWER.md](./docs/VIEWER.md) | Browser viewer: live controls, replay, snapshots, Memory inspection |
+| [MULTI-ROOM-GUIDE.md](./docs/MULTI-ROOM-GUIDE.md)   | Multiple rooms and bots in one scenario                              |
+| [RUN-MODES.md](./docs/RUN-MODES.md)                 | Choosing between batch and live mode                                 |
+| [VIEWER.md](./docs/VIEWER.md)                       | Live controls, replay, snapshots and Memory inspection               |
 | [INTEGRATION-TESTS.md](./docs/INTEGRATION-TESTS.md) | Internal architecture (for contributors)                             |
 
 ## Acknowledgments

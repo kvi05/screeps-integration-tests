@@ -28,9 +28,10 @@
         "examples",
         "!**/.cache",
         "!**/node_modules",
-        "!**/dist"
+        "!src/tools/viewer/client"
     ],
     "scripts": {
+        "setup": "node scripts/setup.js",
         "help": "node src/tools/help.js",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
@@ -42,7 +43,7 @@
         "test:integration:smoke": "npm run test:integration -- --only smoke-empty",
         "test:integration:profiling": "npm run test:integration -- --profiling",
         "viewer": "npm run test:integration -- --viewer",
-        "viewer:build": "npm --prefix src/tools/viewer/client install --no-audit --no-fund && npm --prefix src/tools/viewer/client run build",
+        "viewer:build": "npm --prefix src/tools/viewer/client ci --no-audit --no-fund && npm --prefix src/tools/viewer/client run build",
         "viewer:test": "npm --prefix src/tools/viewer/client test",
         "viewer:dev": "npm --prefix src/tools/viewer/client run dev",
         "fixture:capture": "node src/tools/capture-fixture.js",
@@ -82,12 +83,12 @@
         "tree-kill": "^1.2.2"
     },
     "devDependencies": {
-        "eslint": "^10.7.0",
-        "eslint-config-prettier": "^10.1.8",
-        "globals": "^17.7.0",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "globals": "^17.15.1",
         "husky": "^9.1.7",
-        "jest": "^30.4.2",
-        "lint-staged": "^17.2.0",
-        "prettier": "^3.9.5"
+        "jest": "^30.5.2",
+        "lint-staged": "^17.7.1",
+        "prettier": "^3.10.3"
     }
 }

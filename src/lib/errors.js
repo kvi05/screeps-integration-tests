@@ -53,10 +53,10 @@ const ERROR_CONTEXTS = {
     },
     VIEWER_NOT_BUILT: {
         title: 'Viewer UI is not built',
-        why: 'The browser viewer (--viewer) serves a prebuilt bundle from src/tools/viewer/dist/. The bundle is not published to npm — it is built on the user side. Without it the UI server would start, but the browser would only get 404s.',
+        why: 'The prebuilt viewer bundle is missing from src/tools/viewer/dist/.',
         how:
             '1. In a repo checkout: npm run viewer:build.\n' +
-            '  2. From the npm package: cd node_modules/screeps-integration-tests/src/tools/viewer/client && npm install && npm run build.\n',
+            '  2. In a bot project: reinstall the npm package to restore the bundled viewer.\n',
     },
     MISSING_FIXTURES_DIR: {
         title: 'Fixtures directory not found',
@@ -176,6 +176,19 @@ const ERROR_CONTEXTS = {
         why: 'The config file exists but contains invalid JavaScript syntax and cannot be loaded.',
         how: 'Check the file for syntax errors: missing commas, unmatched brackets, invalid statements, etc.',
         docs: 'docs/CONFIG.md',
+    },
+    SERVER_BUILD_INCOMPLETE: {
+        title: 'The local Screeps server could not load its native modules',
+        why: 'The server needs @screeps/driver and isolated-vm built for the current Node.js version.',
+        how:
+            'Install Python 3 and ' +
+            (process.platform === 'win32'
+                ? 'Visual Studio Build Tools with "Desktop development with C++" (MSVC and Windows SDK).'
+                : process.platform === 'darwin'
+                  ? 'Xcode Command Line Tools (xcode-select --install).'
+                  : 'Make and a C++ compiler (build-essential on Debian/Ubuntu).') +
+            '\nIn a framework checkout run npm run setup. In a bot project run npm rebuild with install scripts enabled.',
+        docs: 'https://github.com/kvi05/screeps-integration-tests/blob/main/docs/GETTING-STARTED.md#requirements',
     },
     ENGINE_SNAPSHOT_MISMATCH: {
         title: 'Engine snapshot is incompatible with the current Node.js version',

@@ -79,7 +79,17 @@ function currentStamp() {
  * @returns {string}
  */
 function resolveDriverDir() {
-    return path.dirname(require.resolve('@screeps/driver/package.json'));
+    try {
+        return path.dirname(require.resolve('@screeps/driver/package.json'));
+    } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') {
+            throw error;
+        }
+        throw new FrameworkError('SERVER_BUILD_INCOMPLETE', null, {
+            why: 'The @screeps/driver dependency is missing. Installation may have stopped before it finished.',
+            how: 'Check the native build requirements, then run npm run setup in a checkout or npm install in your bot project.',
+        });
+    }
 }
 
 /**
@@ -131,6 +141,13 @@ function regenerateSnapshot(driverDir, timeoutMs) {
     if (result.status !== 0) {
         const stdout = (result.stdout || '').trim();
         const stderr = (result.stderr || '').trim();
+        if (
+            /No native build was found|NODE_MODULE_VERSION|ERR_DLOPEN_FAILED|Cannot find module ['"]isolated-vm|ENOENT.*runtime\.bundle\.js/i.test(
+                stderr,
+            )
+        ) {
+            throw new FrameworkError('SERVER_BUILD_INCOMPLETE');
+        }
         throw new FrameworkError(
             'ENGINE_SNAPSHOT_MISMATCH',
             driverDir,
@@ -189,6 +206,11 @@ function ensureEngineSnapshotCompat(opts = {}) {
         fd = fs.openSync(lockPath, 'wx');
         fs.writeSync(fd, String(process.pid));
     } catch (e) {
+        if (e.code === 'ENOENT') {
+            throw new FrameworkError('SERVER_BUILD_INCOMPLETE', null, {
+                why: 'The Screeps driver build directory is missing. Installation may have failed or skipped install scripts.',
+            });
+        }
         if (e.code !== 'EEXIST') {
             throw e;
         }
