@@ -112,9 +112,11 @@ jobs:
               env:
                   HUSKY: 0
               run: |
-                  archive="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+                  # The prepare hook can print to stdout alongside the filename.
+                  archive_dir="$(mktemp -d)"
+                  npm pack --silent --pack-destination "$archive_dir"
                   cd "$(mktemp -d)"
                   npm init -y
-                  npm install --no-audit --no-fund --save-dev "$RUNNER_TEMP/$archive"
+                  npm install --no-audit --no-fund --save-dev "$archive_dir"/*.tgz
                   node "$GITHUB_WORKSPACE/scripts/check-package.js" node_modules/screeps-integration-tests
                   ./node_modules/.bin/sit demo
