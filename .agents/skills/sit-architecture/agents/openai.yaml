@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Architecture'
+    short_description: 'Review layer boundaries and public API contracts'
+    default_prompt: 'Use $sit-architecture to review a change for dependency direction, contract drift and test coverage.'

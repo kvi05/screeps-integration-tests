@@ -1,0 +1,39 @@
+---
+name: sit-runtime
+description: Maintain the Screeps mock server runtime, native startup, ports, storage adapter, bot loading, engine health and process cleanup. Use when diagnosing hangs or isolation failures.
+---
+
+# SIT Runtime
+
+Start in [runtime.js](../../../src/lib/runtime/runtime.js) and read the
+[runtime guide](../../../docs/INTEGRATION-TESTS.md). Trace the last successful
+startup phase before changing retry, timeout or teardown behavior.
+
+## Own the server lifecycle
+
+- Keep the mock server import lazy. Run `ensureEngineSnapshotCompat` before engine
+  startup, both at CLI preflight and for direct library callers. Preserve stamp
+  checks and locking across workers. Distinguish a missing native binding from
+  a failed snapshot generator. Keep the underlying cause on setup errors.
+- `prepareServer` resets storage and prepares rooms and adjacency. On reset
+  failure release the candidate watch and server. Retry within the existing
+  bound with a fresh automatic port. A caller-supplied port gets one attempt.
+- Use [storageAdapter.js](../../../src/lib/runtime/storageAdapter.js) for storage,
+  pubsub and world operations. Extend this facade for new vendor interactions.
+  `addBots` owns users, code and console subscriptions. Initial structures and
+  controllers belong to materialization.
+- Follow `attachEngineWatch` through activation after `server.start()` and
+  `engineWatch.race` during ticks and profile export. Surface engine death
+  promptly. Preserve the distinction between an engine crash, a restartable
+  storage error and intentional shutdown. Stop monitoring before teardown.
+- Track ownership of each listener, timer, child and cache directory. Clean up
+  partially acquired resources when initialization throws before handoff.
+  Keep another world's processes and files intact.
+
+## Verify by failure mode
+
+From the repository root run `npm test -- --runInBand tests/prepareServerRetry.test.js tests/engineWatch.test.js tests/cleanup.test.js`.
+Use `tests/engineSnapshot.test.js` for compatibility changes and `tests/storageAdapter.test.js`
+for storage contracts. Run `npm run test:integration -- --only runtime-isolation`
+to verify independence with real servers. Update [setup guidance](../../../docs/GETTING-STARTED.md)
+when prerequisites or actionable errors change.

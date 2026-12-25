@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Viewer'
+    short_description: 'Maintain Viewer transport, playback and rendering'
+    default_prompt: 'Use $sit-viewer to trace a stale frame after reconnecting during replay.'

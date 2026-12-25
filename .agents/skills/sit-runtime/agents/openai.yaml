@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Runtime'
+    short_description: 'Maintain server startup, storage and process cleanup'
+    default_prompt: 'Use $sit-runtime to trace a storage startup failure and verify resource cleanup.'

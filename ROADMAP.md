@@ -1,8 +1,8 @@
 # Roadmap
 
-This is the public statement of where the project is heading. It is the
-**course**, not the task list: tasks live in `backlog/` (the SSOT, see
-`backlog/README.md`), this file explains _why_ and _in what order_. Epics are
+This roadmap explains the project's direction and priorities. Shared tasks
+live in [tasks/](./tasks/) and follow the [task template](./tasks/_template.md).
+The local `backlog/` remains private. Epics are
 referenced by id (`E01`…). Agents keep this file in sync with reality:
 Conductor updates it when an epic closes (remove from "Now", add to
 "Completed milestones"). Changing the course — new themes, priorities,
@@ -19,8 +19,8 @@ materialization → tick loop → observers → assertions → reports. On top o
   (React 18 + Vite, Canvas 2D, SSE), live controls, replay, snapshots.
 - **Metrics pipeline** — collect → report → assertions → CSV export.
 - **Fixtures** — room fixtures with overrides, memory fixtures.
-- **Agent workflow** — [project instructions](./AGENTS.md), local backlog,
-  conductor/implementer/reviewer roles and the [release skill](./.agents/skills/sit-release/SKILL.md).
+- **Agent workflow** — [project instructions and skills](./AGENTS.md#choose-a-project-skill),
+  shared tasks and conductor/implementer/reviewer roles.
 
 ## Now — active epics
 
@@ -30,7 +30,7 @@ stabilization before wider exposure.
 | Epic         | Theme                  | Why now                                                                                                                    |
 | ------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `E04`, `E06` | UI bugs (two waves)    | Broken basics block everything else: wrong scenario statuses, queue/failed not shown, inline memory, timeline-console sync |
-| `E05`        | Split CLI and UI       | `createWorld` still carries viewer-specific options; the CLI/UI boundary must be clean before new UI features              |
+| `E05`        | Split CLI and UI       | The CLI still owns Viewer startup and IPC routing. See [T-0002](./tasks/0002_разделение_cli_и_viewer.md).                  |
 | `E07`        | UI polish              | Small readability fixes (minimap, hotkey hints)                                                                            |
 | `E03`        | UI global requirements | The big rocks: full history/rewind/snapshot, memory viewer, map editor, settings, Object Inspector                         |
 | `E02`        | Statistics             | More accurate carrier-coefficient scenarios, more rooms/ticks                                                              |

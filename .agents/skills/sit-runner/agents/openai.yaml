@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Runner'
+    short_description: 'Handle CLI flags, worker IPC and scenario scheduling'
+    default_prompt: 'Use $sit-runner to trace duplicate scenario results during a restart.'

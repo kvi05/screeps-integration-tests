@@ -41,6 +41,26 @@ world in `finally`. Keep reports per world. Aggregate only scenario counters
 across worlds. When changing worker or Viewer behavior, check headless runs,
 failure, cancellation, restart and late messages as applicable.
 
+## Choose a project skill
+
+Read the skill for the behavior you are changing. Follow a second skill when a
+change crosses its interface. Run the commands from the repository root.
+
+- [sit-architecture](./.agents/skills/sit-architecture/SKILL.md) for dependency direction, contract ownership and public exports.
+- [sit-runtime](./.agents/skills/sit-runtime/SKILL.md) for mock server startup, storage, ports and process cleanup.
+- [sit-builders](./.agents/skills/sit-builders/SKILL.md) for specs, fixtures, initial Memory and materialization.
+- [sit-orchestration](./.agents/skills/sit-orchestration/SKILL.md) for world setup, restoration, ticks, events and disposal.
+- [sit-observers](./.agents/skills/sit-observers/SKILL.md) for event logs, ownership, samples, predicates and display frames.
+- [sit-assertions](./.agents/skills/sit-assertions/SKILL.md) for report queries, assertions, CSV and baseline comparisons.
+- [sit-runner](./.agents/skills/sit-runner/SKILL.md) for CLI options, scheduling, worker IPC, cancellation and exit codes.
+- [sit-viewer](./.agents/skills/sit-viewer/SKILL.md) for HTTP, SSE, history, playback, React and Canvas.
+- [sit-release](./.agents/skills/sit-release/SKILL.md) for release preparation, verification and publication.
+
+Use [the task template](./tasks/_template.md) for shared work in `tasks/`.
+Match the four-digit filename prefix to the `T-XXXX` ID. Keep execution and
+review sections empty until work or review occurs. The private `backlog/`
+stays outside Git.
+
 ## Ship the change as a unit
 
 1. Cover the changed contract and a relevant failure case. Use Jest in

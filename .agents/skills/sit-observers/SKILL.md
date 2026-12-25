@@ -1,0 +1,38 @@
+---
+name: sit-observers
+description: Implement or debug per-tick observations in screeps-integration-tests. Use for event logs, ownership, sampled room or bot metrics, stop predicates and frame collection.
+---
+
+# SIT Observers
+
+Find the first missing value on the path from storage to observation to report.
+Start in [observers](../../../src/lib/observers) and check when
+[world.js](../../../src/lib/orchestration/world.js) invokes the reader.
+
+## Choose the right clock and identity
+
+- Read through the adapter. Keep collection free of game-state mutations.
+  Return data to the accumulator or sampler. Preserve the difference between
+  missing rows, a measured zero and a failed read.
+- The engine replaces its room event log every tick. Read and accumulate each
+  tick even when metric sampling is sparse. Preserve pre-tick ownership so a
+  destroyed object's events can still be attributed after the tick.
+- For a new metric update the room or bot collector in `metrics.js`, the shared
+  sample type and its consumers. Use room names for room samples. Query a bot
+  by user ID and record it by username. A missing user yields no bot sample.
+  Keep sampling in orchestration. With `every: 3` and ticks 0–6 expect 0, 3, 6.
+  Check the entity switch and disabled sampling separately.
+- In `predicate.js` preserve the hard tick bound before Memory reads, then
+  fresh Memory for predicate and signal evaluation. Exercise asynchronous
+  predicates and the reported reason when a predicate throws.
+- `snapshot.js` builds a display frame. Store only relevant room objects and
+  console lines for the requested tick. Clear terrain caches between isolated
+  tests. World save/restore uses a separate database dump and restore path.
+
+## Verify the handoff
+
+Use `npm test -- --runInBand tests/metrics.test.js tests/ownership.test.js tests/eventLog.test.js`
+or the focused `tests/predicate.test.js` and `tests/snapshot.test.js`.
+Run `npm run test:integration -- --only metrics-multi-room` for sampling.
+For a new field check query and CSV behavior with [sit-assertions](../sit-assertions/SKILL.md)
+and update the [API reference](../../../docs/API-REFERENCE.md).

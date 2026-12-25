@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Assertions'
+    short_description: 'Check reports, metric thresholds and regressions'
+    default_prompt: 'Use $sit-assertions to test a regression threshold with a zero baseline.'
