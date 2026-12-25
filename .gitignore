@@ -27,7 +27,8 @@ Thumbs.db
 *.swp
 *.swo
 .opencode/
-AGENTS.md
+**/AGENTS.md
+!/AGENTS.md
 opencode.json
 .github/agents
 .github/skills

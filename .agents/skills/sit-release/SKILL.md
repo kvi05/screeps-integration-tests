@@ -1,0 +1,69 @@
+---
+name: sit-release
+description: Prepare, audit, publish or resume a screeps-integration-tests release. Use for SemVer, changelog verification, GitHub tags and releases, or publishing the tested npm package.
+---
+
+# Release screeps-integration-tests
+
+Run from the repository root. Replace `VERSION` with the bare version.
+An audit is read-only. For preparation, stop before remote changes. Before
+each external write confirm that the user's request covers that operation.
+
+## Establish the baseline
+
+1. Check `git status -sb`, the target commit, remotes and local-only commits.
+   Fetch tags and the default branch. Confirm `kvi05/screeps-integration-tests`,
+   its branch protections, existing releases and any publish workflows.
+   Preserve unrelated edits and use a release branch for required review.
+2. Check `npm view screeps-integration-tests versions dist-tags maintainers --json`
+   against `https://registry.npmjs.org/`. Check GitHub access and `npm whoami`
+   for publication. Use npm's browser login or approval flow when needed.
+   Never collect credentials in chat.
+3. Compare the previous published tag to the candidate with `git log` and
+   `git diff`. Include direct commits and nested PRs. Review public exports,
+   CLI defaults, engine requirements, config, scenarios and shipped files.
+   Explain the SemVer choice. Give migration steps for incompatible changes.
+
+## Prepare and test
+
+- Run `npm version VERSION --no-git-tag-version --ignore-scripts` at the root
+  for a new version. Review both root manifests. Leave the private client version alone.
+- Move shipped changes from Unreleased to a dated section. Describe final behavior,
+  check PR links, leave Unreleased open and update both footer links. Verify the
+  README, setup and Viewer guides against the package. Remove stale promises.
+- Run `node .agents/skills/sit-release/scripts/check-release.js VERSION`.
+  It checks manifests, entry points, headings, links and PR references and
+  prints the release body. Review it against the actual diff. For rebased PRs
+  without a matching subject verify the PR commit on GitHub.
+- Follow [CI](../../../.github/workflows/ci.yml) and [contributor setup](../../../CONTRIBUTING.md).
+  Run `npm run check`. Inspect `git status --short -- src/tools/viewer/dist`
+  for changed or untracked assets. Resolve any drift, commit the reviewed
+  candidate and record its SHA. Check CI for that revision when available.
+- From a clean candidate, run `npm pack --json --pack-destination TEMP` outside
+  the output tree (use an absolute temporary destination). Record filename
+  and integrity. Expect CLI, exports, Viewer dist and demo bot, excluding
+  client sources, caches, secrets and local data. In an empty temporary project
+  run `npm init -y` and `npm install --save-dev ARCHIVE` with scripts enabled.
+  Run `node REPO/scripts/check-package.js node_modules/screeps-integration-tests`,
+  then the installed `sit --version` and `sit demo`. Use the same archive for
+  `npm publish ARCHIVE --dry-run --registry=https://registry.npmjs.org/`.
+
+## Publish and verify
+
+1. Recheck the SHA, release authorization, remote tags, registry and checks.
+   Respect branch protection. Never overwrite an existing version or move a
+   public tag. If resuming, verify existing steps and perform only missing ones.
+2. Create an annotated tag on the tested commit with
+   `git tag -a vVERSION SHA -m "vVERSION"`. Push only that tag with
+   `git push origin refs/tags/vVERSION`. Verify its peeled SHA via
+   `git ls-remote origin "refs/tags/vVERSION*"`. For a GitHub Release, use
+   `gh release create vVERSION --verify-tag --title vVERSION --notes-file NOTES`
+   with the reviewed body. Mark prereleases explicitly.
+3. If no workflow publishes it, run
+   `npm publish ARCHIVE --registry=https://registry.npmjs.org/ --tag latest`
+   for a new stable latest. Use the intended non-latest dist-tag for prereleases
+   or maintenance lines. Compare `npm view screeps-integration-tests@VERSION dist.integrity`
+   with the tested archive, verify dist-tags and check the GitHub URL.
+4. On a timeout or partial failure, query both services before retrying.
+   Stop on conflicts or missing access. Report commit, checks, links, archive
+   integrity and the exact remaining step. Keep the tested archive for resumption.

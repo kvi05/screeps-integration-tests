@@ -107,9 +107,8 @@ Scripts are grouped by prefix — run `npm run help` for the annotated catalog.
 
 ### Module system
 
-- **CommonJS only.** Every file starts with `'use strict';`. No ESM
-  `import`/`export`.
-- `"type": "commonjs"` in `package.json`.
+- Use CommonJS and `'use strict';` in the framework, CLI and Node.js tools.
+- The Viewer client is a separate ES module package under `src/tools/viewer/client/`.
 
 ### Typedefs
 
@@ -273,6 +272,8 @@ See [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md#writing-a-scenario).
       description
 - [ ] New public exports follow the [trickle-down pattern](#sub-path-exports-trickle-down-pattern)
 - [ ] New code has test coverage (unit test or scenario)
+- [ ] Update affected guides, examples, [agent instructions](./AGENTS.md) and project skills alongside the code.
+- [ ] Record user-visible changes under `[Unreleased]` in `CHANGELOG.md`.
 - [ ] Breaking changes are described explicitly
 
 ## License

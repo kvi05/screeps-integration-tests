@@ -1,0 +1,59 @@
+# Working on screeps-integration-tests
+
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) and the relevant section of the
+[architecture guide](./docs/INTEGRATION-TESTS.md) before changing a contract.
+Check the implementation and its tests when a guide disagrees with behavior.
+Use [ROADMAP.md](./ROADMAP.md) for priorities. Keep local plans, memory and
+credentials out of Git and the npm package.
+
+## Keep dependencies pointing inward
+
+- Give each behavior one owner. Before adding a cross-layer call, define the
+  smallest interface its caller needs. Use a function, callback or object with
+  documented inputs, return values, errors and cleanup. Put shared JSDoc types
+  in `src/lib/types.js` and local types beside their owner.
+- Implement external interfaces in adapters and wire them at the entry point
+  or factory that owns their lifetime. Pass dependencies explicitly. Avoid
+  circular imports, hidden mutable state and imports from `bin/`, `src/tools/`
+  or `src/public/` inside `src/lib/`. Test callers with a small fake and test
+  the real adapter at its boundary.
+- Use CommonJS with `'use strict';` on Node. The separate Vite client uses ESM.
+  Keep `src/index.js` and `src/public/*.js` thin. For a public subpath, match
+  the implementation, documented re-export and `package.json` exports map.
+  Consumer examples must import the published package paths.
+
+## Where changes belong
+
+| Owner                                             | Responsibility and boundary                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/config`                                  | Parse CLI input and resolve config, paths and defaults once. Pass resolved values to consumers.                                       |
+| `src/lib/builders` and `fixtures`                 | Keep `spec.*` pure. Register and compose fixtures as data. Materialize initial objects through the adapter.                           |
+| `src/lib/runtime`                                 | Own server, ports, bot code, engine compatibility and process cleanup. Use `StorageAdapter` for mock server access.                   |
+| `src/lib/orchestration`                           | Coordinate `createWorld`, defaults, ticks, events, stop conditions, restore and reports. Expose tool hooks through `TickInterceptor`. |
+| `src/lib/observers`                               | Read game state and return observations. Keep report accumulation separate from game state mutations.                                 |
+| `src/lib/assertions`                              | Query and compare reports, metrics and baselines without starting a server.                                                           |
+| `bin/`, `src/runScenario.js`, `src/tools/viewer/` | Wire CLI, workers and Viewer adapters. Keep IPC, HTTP, SSE and rendering outside the world loop.                                      |
+
+Preserve scenario isolation. Export async `run(opts)` and always dispose each
+world in `finally`. Keep reports per world. Aggregate only scenario counters
+across worlds. When changing worker or Viewer behavior, check headless runs,
+failure, cancellation, restart and late messages as applicable.
+
+## Ship the change as a unit
+
+1. Cover the changed contract and a relevant failure case. Use Jest in
+   `tests/`, real scenarios in `examples/scenarios/` and Vitest for the client.
+2. Update affected docs, runnable examples, JSDoc, this file and relevant
+   `.agents/skills/*/SKILL.md` instructions or scripts **in the same change**.
+   Check callers on both sides of any changed interface. Do not edit unrelated
+   guides or create empty skills.
+   - Public API and fixtures → [API](./docs/API-REFERENCE.md), [fixtures](./docs/FIXTURES-GUIDE.md), [examples](./docs/EXAMPLES.md), [multi-room](./docs/MULTI-ROOM-GUIDE.md).
+   - CLI, install or scripts → [README](./README.md), [setup](./docs/GETTING-STARTED.md), [config](./docs/CONFIG.md), `src/tools/help.js`.
+   - Lifecycle or transport → architecture guide, [run modes](./docs/RUN-MODES.md), [Viewer](./docs/VIEWER.md).
+   - User-visible behavior → [Unreleased](./CHANGELOG.md#unreleased), including migration notes for breaking changes.
+3. Use Node 24 for development and `npm run setup` for a fresh checkout.
+   Run focused tests first, then `npm run check` before shipping. For Viewer
+   changes commit the rebuilt `src/tools/viewer/dist/` with the sources.
+   Inspect the diff and report any checks that could not run.
+4. For a release or publication audit follow [sit-release](./.agents/skills/sit-release/SKILL.md).
+   Distinguish preparation from authorization to push tags or publish.

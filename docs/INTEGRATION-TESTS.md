@@ -75,8 +75,8 @@ Seven layers:
 
 **Key separations within layers:**
 
-- **Builders:** `spec.js` — pure constructors, no DB knowledge. `materialize.js` — the only layer
-  that knows the mockup server DB schema and writes to it. Default userId resolution is an
+- **Builders:** `spec.js` provides pure constructors. `materialize.js` writes initial room objects
+  through the storage adapter. Default userId resolution is an
   orchestration concern (`orchestration/resolveDefaults.js`), not a spec concern.
 - **Observers:** stateless DB readers — `eventLog.js`, `metrics.js`, `predicate.js`, `ownership.js`.
   They only read and return data, never mutate state.
@@ -84,6 +84,18 @@ Seven layers:
   data → recorder (`metricsReport.js`) writes samples to `report.metrics` → the same module
   provides query, aggregation, and CSV export → `metricAssertions.js` for assertions →
   `metricRegression.js` for baseline comparison.
+
+### Tool and storage interfaces
+
+`src/runScenario.js` installs a worker-scoped `TickInterceptor` through
+`orchestration/tickHooks.js`. An explicit `opts.tickInterceptor` takes precedence.
+The world invokes the hooks for tick control and observation. The Viewer adapter
+handles IPC, REST and SSE outside the tick loop. See [run modes](./RUN-MODES.md).
+
+`runtime/storageAdapter.js` exposes the mock server's storage and world operations.
+For snapshot launches, `orchestration/readSnapshot.js` reads and checks the input
+for both `createWorld` and the public snapshot helper. After initial setup,
+`restoreState.js` restores the saved state and remaps bot ownership.
 
 ### Constants
 
@@ -106,6 +118,7 @@ the mockup server's global environment.
 
 2. world.run() / world.tick(n)
    ├─ for each tick:
+   │   ├─ beforeTick hook and pre-tick ownership snapshot
    │   ├─ server.tick()
    │   ├─ for each room:
    │   │   ├─ readEventLog → accumulate → report.events
@@ -117,7 +130,8 @@ the mockup server's global environment.
    │   │   └─ collectBotMetrics → sampleBotMetrics → report.metrics.bots
    │   ├─ events (declarative spawns)
    │   ├─ onTick callback
-   │   ├─ predicate check → shouldStop?
+   │   ├─ afterTick hook
+   │   ├─ predicate check and report finalisation → shouldStop?
    │   └─ break if shouldStop
 
 3. finalize()
@@ -304,6 +318,7 @@ screeps-integration-tests/
 │   │   ├── metric-assertions.js       #   screeps-integration-tests/metric-assertions
 │   │   ├── metrics.js                 #   screeps-integration-tests/metrics (MetricsReport + MetricsRegression)
 │   │   ├── room-fixtures.js           #   screeps-integration-tests/room-fixtures
+│   │   ├── snapshot.js                #   screeps-integration-tests/snapshot
 │   │   └── worldHelpers.js            #   screeps-integration-tests/world-helpers
 │   ├── runScenario.js                 # Worker entry (fork target)
 │   ├── constants/
@@ -327,6 +342,10 @@ screeps-integration-tests/
 │   │   │   ├── worldHelpers.js        # Imperative helpers (find, structures, controller, creeps, bots)
 │   │   │   ├── events.js              # Event registry (createEventRegistry, dispatchEvents)
 │   │   │   ├── finalize.js            # Report finalisation (finalizeReport)
+│   │   │   ├── tickHooks.js           # Worker-scoped tick interceptor
+│   │   │   ├── worldReports.js        # Per-scenario totals
+│   │   │   ├── readSnapshot.js        # Snapshot input
+│   │   │   ├── restoreState.js        # Restore world and ownership
 │   │   │   └── resolveDefaults.js     # Pure helpers for default userId/bot resolution
 │   │   ├── assertions/
 │   │   │   ├── assertions.js          # Bot behaviour assertions
@@ -346,6 +365,7 @@ screeps-integration-tests/
 │   │       ├── ownership.js           # Owner snapshotting
 │   │       └── predicate.js           # Stop condition (checkStopCondition)
 │   └── tools/                         # CLI tools
+│       ├── viewer/                    # Scenario runner, server, client and built UI
 │       ├── capture-fixture.js
 │       └── clean-cache.js
 ├── tests/                             # Unit tests of the framework (Jest)

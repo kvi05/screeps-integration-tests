@@ -27,10 +27,9 @@ The CLI prints the URL (a free port is picked automatically; pin it with
 `--viewerPort 3100` or `viewerPort` in the config) and blocks until
 `Ctrl+C`.
 
-The checkout and the next npm release include the built UI in
+The checkout and npm packages starting with 3.1.0 include the built UI in
 `src/tools/viewer/dist/`. Use `npx sit demo --viewer` to try it with a
 bundled bot. Only contributors editing the UI need the Vite client dependencies.
-The published 3.0.0 package predates Viewer support.
 
 ## Screens and panels
 

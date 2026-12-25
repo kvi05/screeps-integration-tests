@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Release'
+    short_description: 'Verify and release screeps-integration-tests to npm'
+    default_prompt: 'Use $sit-release to check the next release of screeps-integration-tests and report readiness.'

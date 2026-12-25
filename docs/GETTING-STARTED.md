@@ -85,7 +85,7 @@ In the bot's repository:
 npm install --save-dev screeps-integration-tests
 ```
 
-The next release includes a bot, a smoke scenario and the built Viewer. To
+Starting with 3.1.0, the package includes a bot, a smoke scenario and the built Viewer. To
 try them before creating your own `dist/`, `scenarios/` or config, run:
 
 ```bash
@@ -94,8 +94,8 @@ npx sit demo --viewer
 ```
 
 Look for `PASS: smoke-empty` in batch mode. In live mode open the printed URL
-and inspect `Memory.tick`. End the session with Ctrl+C. For the published
-3.0.0 CLI, continue with the manual setup below.
+and inspect `Memory.tick`. End the session with Ctrl+C. If you use 3.0.0,
+continue with the manual setup below.
 
 ### Create a config (optional)
 

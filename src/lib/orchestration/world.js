@@ -5,7 +5,7 @@
  * runs ticks, and produces the final report.
  */
 
-const fs = require('fs');
+const { readSnapshot } = require('./readSnapshot');
 const path = require('path');
 const { prepareServer, addBots } = require('../runtime/runtime');
 const { materializeRoom } = require('../builders');
@@ -338,21 +338,9 @@ async function createWorld(opts) {
     // Must happen BEFORE the EMPTY_ROOMS check so we don't reject
     // snapshot entries that start with no explicit rooms.
     if (opts.snapshot) {
-        // Read snapshot (file path or object).
-        // Relative paths resolve against snapshotsDir (via resolveSnapshotsDir).
-        const snapshotsDir = resolveSnapshotsDir(opts);
-        const snapshot =
-            typeof opts.snapshot === 'string'
-                ? JSON.parse(fs.readFileSync(path.resolve(snapshotsDir, opts.snapshot), 'utf-8'))
-                : opts.snapshot;
-
-        // Validate
-        if (!snapshot.db || !snapshot.db['rooms.objects']) {
-            throw new Error("Invalid snapshot: missing db['rooms.objects']");
-        }
-        if (!snapshot.env || snapshot.env.gameTime === undefined) {
-            throw new Error('Invalid snapshot: missing env.gameTime');
-        }
+        const snapshot = readSnapshot(
+            typeof opts.snapshot === 'string' ? path.resolve(resolveSnapshotsDir(opts), opts.snapshot) : opts.snapshot,
+        );
 
         // Build room specs from meta — just room names; terrain will be
         // overwritten by restoreState anyway
