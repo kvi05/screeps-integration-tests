@@ -29,10 +29,6 @@ const { saveCallgrind } = require('../src/lib/runtime/profile');
 const { pruneCache } = require('../src/lib/runtime/cleanup');
 const { ensureEngineSnapshotCompat } = require('../src/lib/runtime/engineSnapshot');
 const { assertDir, FrameworkError } = require('../src/lib/errors');
-const { createUiServer } = require('../src/tools/viewer/server');
-const { createMemoryHistory } = require('../src/tools/viewer/memoryHistory');
-const { createScenarioRunner } = require('../src/tools/viewer/scenarioRunner');
-
 /** @type {number} Maximum framework warnings to show in summary */
 const SUMMARY_WARNINGS_LIMIT = 6;
 /** @type {number} Maximum lines of error output in summary */
@@ -53,20 +49,9 @@ const WORKER_EXIT_GRACE_MS = 250;
 /**
  * @typedef {import('../src/lib/types').WorkerMessage} WorkerMessage
  * @typedef {import('../src/lib/types').SummaryEntry} SummaryEntry
- *
- * @typedef {Object} SnapshotDump — full world snapshot sent by worker via viewer:snapshot-data IPC
- * @property {{scenario:string, timestamp:string, tick:number, bots:string[], rooms:string[]}} meta
- * @property {{'rooms.objects':Object[], 'rooms.terrain':Object[], 'rooms.flags':Object[]}} db
- * @property {{gameTime:number, memory:Object<string,Object>, roomStatus:Object|null, accessibleRooms:string[]|null}} env
  */
 
 const RUNNER_SCRIPT = path.join(__dirname, '..', 'src', 'runScenario.js');
-
-/** @type {import('../src/tools/viewer/server').UiServer|null} UI server ref for viewer:status updates */
-let uiServer = null;
-
-/** @type {ReturnType<typeof createMemoryHistory>|null} Memory history ring buffer */
-let memoryHistory = null;
 
 /**
  * Determines if an IPC message is a final scenario result (as opposed to
@@ -419,242 +404,6 @@ function printSummary(results) {
 }
 
 /**
- * Viewer mode: starts the UI server and wires the scenario runner, which
- * owns the scenario queue and worker-pool mechanics
- * (src/tools/viewer/scenarioRunner.js). This function owns the UI server
- * lifecycle and the tool-specific IPC routing (snapshot saving, memory
- * history, restore handling, status/result forwarding).
- *
- * Blocks indefinitely — the process stays alive for interactive use.
- *
- * @param {import('../src/lib/config').FrameworkConfig} config
- * @returns {Promise<void>}
- */
-async function runViewerMode(config) {
-    // Fail loud, fail early: the viewer UI is a prebuilt bundle. Without it
-    // the HTTP server would start fine but the browser would only get 404s.
-    const viewerDistIndex = path.join(__dirname, '..', 'src', 'tools', 'viewer', 'dist', 'index.html');
-    if (!fs.existsSync(viewerDistIndex)) {
-        throw new FrameworkError('VIEWER_NOT_BUILT', path.dirname(viewerDistIndex));
-    }
-
-    /** @type {{scenario:string, maxTicks:number, replayBuffer:number}} */
-    const lastStart = { scenario: '', maxTicks: 0, replayBuffer: 0 };
-
-    // Create Memory history ring buffer — capacity matches viewer replay buffer
-    // so client-side and server-side ring buffers stay in sync.
-    const replayBufferTicks = config.viewerOptions.replayBuffer;
-    memoryHistory = createMemoryHistory({
-        maxTicks: replayBufferTicks,
-    });
-
-    /**
-     * Routes intermediate IPC messages from workers to SSE clients.
-     *
-     * Owns only the tool-specific cases (snapshot saving, memory history,
-     * restore handling, status/result forwarding). The scenario runner
-     * (`src/tools/viewer/scenarioRunner.js`) owns `viewer:frame` (terrain
-     * once + frame broadcast) and swallows `viewer:scenario-result` from
-     * stopping jobs before anything reaches this router.
-     *
-     * @param {Object} msg
-     * @param {import('child_process').ChildProcess} child
-     */
-    function routeIpcMessage(msg, child) {
-        switch (msg.type) {
-            case 'viewer:status':
-                if (uiServer) uiServer.updateStatus(msg);
-                break;
-            case 'viewer:snapshot':
-                if (msg.data) {
-                    try {
-                        const dir = config.snapshotsDir;
-                        fs.mkdirSync(dir, { recursive: true });
-                        const filename = `snapshot-${Date.now()}.json`;
-                        fs.writeFileSync(path.join(dir, filename), JSON.stringify(msg.data, null, 2));
-                        console.log(`[viewer] Snapshot saved: ${path.join(dir, filename)}`);
-                    } catch (err) {
-                        console.error(`[viewer] Failed to save snapshot: ${err.message}`);
-                    }
-                }
-                break;
-            case 'viewer:snapshot-data':
-                if (msg.dump) {
-                    /** @type {SnapshotDump} */
-                    const dump = msg.dump;
-                    try {
-                        const dir = config.snapshotsDir;
-                        fs.mkdirSync(dir, { recursive: true });
-                        // Extract scenario name from path: /path/to/my-scenario.scenario.js → my-scenario
-                        const scenarioRaw = dump.meta.scenario || '';
-                        const scenarioName =
-                            path
-                                .basename(scenarioRaw)
-                                .replace(/\.scenario\.js$/, '')
-                                .replace(/[<>:"/\\|?*]/g, '_') || 'unknown';
-
-                        // Human-readable timestamp: YYYY-MM-DD_HH-mm
-                        const now = new Date();
-                        const pad = (n) => String(n).padStart(2, '0');
-                        const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
-                        const filename = `snapshot-${scenarioName}-tick${dump.meta.tick}-${ts}.json`;
-                        const filepath = path.join(dir, filename);
-                        fs.writeFileSync(filepath, JSON.stringify(dump));
-                        console.log(`[viewer] Snapshot saved: ${filepath}`);
-                        if (child && child.connected) {
-                            child.send({
-                                type: 'viewer:snapshot-saved',
-                                path: filepath,
-                            });
-                        }
-                    } catch (err) {
-                        console.error(`[viewer] Failed to save snapshot: ${err.message}`);
-                    }
-                }
-                break;
-            case 'viewer:snapshot-error':
-                console.error(`[viewer] Snapshot save failed: ${msg.error}`);
-                break;
-            case 'viewer:restored':
-                if (uiServer) {
-                    uiServer.updateStatus({
-                        state: 'running',
-                        tick: msg.tick,
-                    });
-                    // Tell clients to reset their local frame buffer
-                    uiServer.broadcastRestored(msg.tick);
-                }
-                break;
-            case 'viewer:restore-error':
-                console.error(`[viewer] Restore failed: ${msg.error}`);
-                if (uiServer) {
-                    // Broadcast error to SSE clients so UI can display it.
-                    // Do NOT call updateStatus here — the worker already sends
-                    // the correct state via viewer:status (preserving wasPaused).
-                    uiServer.broadcastError('restore', msg.error || 'Unknown restore error');
-                }
-                break;
-            case 'viewer:scenario-result':
-                if (uiServer) uiServer.broadcastScenarioResult(msg);
-                break;
-            case 'viewer:worker-stats': {
-                // Worker self-reported resource usage (scenario processes —
-                // the parent's own stats in /api/stats don't cover them).
-                // Strip the message type — the payload is stored/exposed
-                // verbatim in /api/stats and the transport field is not a
-                // resource stat.
-                if (uiServer) {
-                    const { type: _msgType, ...workerStats } = msg;
-                    uiServer.setWorkerStats(workerStats);
-                }
-                break;
-            }
-            case 'viewer:disposed':
-                // Nothing to clean up here — the job leaves the runner
-                // registry when its worker exits (see scenarioRunner.js).
-                break;
-            case 'viewer:memory':
-                if (memoryHistory) {
-                    memoryHistory.push({
-                        tick: msg.tick,
-                        bots: msg.bots,
-                    });
-                }
-                break;
-            case 'viewer:memory-request':
-                if (memoryHistory && msg.tick !== undefined && msg.bots) {
-                    /** @type {Object<string, Object>} */
-                    const memories = {};
-                    for (const username of msg.bots) {
-                        const mem = memoryHistory.reconstruct(msg.tick, username);
-                        if (mem !== null) {
-                            memories[username] = mem;
-                        }
-                    }
-                    if (child && child.connected) {
-                        child.send({
-                            type: 'viewer:memory-reconstruct',
-                            tick: msg.tick,
-                            memories,
-                        });
-                    }
-                }
-                break;
-        }
-    }
-
-    // The scenario runner (src/tools/viewer/scenarioRunner.js) owns the
-    // queue/worker-pool mechanics: the pending queue, the running-job
-    // registry, concurrency limits, stop semantics and the IPC messages it
-    // owns (`viewer:frame`, late `viewer:scenario-result` suppression).
-    // It is created after the UI server (it needs the server for SSE
-    // broadcasts) and referenced lazily from the server callbacks below, so
-    // a request racing the setup is ignored instead of crashing.
-    let runner = null;
-
-    try {
-        uiServer = await createUiServer({
-            port: config.viewerPort ?? undefined,
-            scenariosDir: config.scenariosDir,
-            snapshotsDir: config.snapshotsDir,
-            lastStart,
-            memoryHistory,
-            sendCommand: (cmd) => {
-                // Live-control commands (pause/resume/step/speed/snapshot/
-                // dispose) target the single interactive job's worker.
-                if (runner) runner.sendToInteractive(cmd);
-            },
-            onRunScenario: (scenarioPath, interactive) => {
-                if (runner) runner.launchScenario(scenarioPath, interactive);
-            },
-            onRunFromSnapshot: (snapshotData) => {
-                if (runner) runner.launchFromSnapshot(snapshotData);
-            },
-            onRunAll: () => {
-                if (runner) runner.runAllScenarios();
-            },
-            onStopAll: () => {
-                if (runner) runner.stopAll();
-            },
-        });
-    } catch (err) {
-        console.error('[runner] Failed to start UI server:', err.message);
-        process.exit(1);
-    }
-
-    runner = createScenarioRunner({
-        runScenario: runScenarioInWorker,
-        ui: uiServer,
-        lastStart,
-        findScenarios,
-        killProcessTree: (pid, signal, cb) => treeKill(pid, signal, cb),
-        onIpcMessage: routeIpcMessage,
-        maxJobs: config.jobs || 4,
-        timeout: config.timeout,
-        profiling: config.profiling || false,
-        snapshotsDir: config.snapshotsDir,
-        viewerOptions: config.viewerOptions,
-        roomFixturesDir: config.roomFixturesDir,
-        scenariosDir: config.scenariosDir,
-        replayBufferTicks,
-    });
-
-    const viewerUrl = `http://127.0.0.1:${uiServer.port}`;
-
-    if (config.only) {
-        const scenarioPath = path.join(config.scenariosDir, `${config.only}.scenario.js`);
-        console.log(`[runner] Auto-launching: ${config.only}`);
-        runner.launchScenario(scenarioPath, true);
-        console.log(`[runner] Viewer mode — ${config.only} at ${viewerUrl}?viewer`);
-    } else {
-        console.log(`[runner] Viewer mode — Scenario Manager at ${viewerUrl}`);
-    }
-
-    console.log('[runner] Press Ctrl+C to stop.');
-    await new Promise(() => {});
-}
-
-/**
  * Main entry point of the CLI runner.
  *
  * Lifecycle:
@@ -754,7 +503,8 @@ async function main() {
     // its own IPC routing, queue management, and SSE broadcasting.
     if (config.viewer) {
         try {
-            await runViewerMode(config);
+            const { runViewerMode } = require('../src/tools/viewer/runViewerMode');
+            await runViewerMode(config, { runScenario: runScenarioInWorker, findScenarios, killProcessTree: treeKill });
         } catch (err) {
             if (err instanceof FrameworkError) {
                 console.error(`\n${err.toString()}`);
@@ -763,7 +513,6 @@ async function main() {
             }
             process.exit(1);
         }
-        // runViewerMode blocks indefinitely (await new Promise(() => {}))
         return;
     }
 

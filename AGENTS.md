@@ -41,7 +41,8 @@ backlog out of Git. Exclude agent files from the npm package.
 
 Preserve scenario isolation. Export async `run(opts)` and always dispose each
 world in `finally`. Keep reports per world. Aggregate only scenario counters
-across worlds. When changing worker or Viewer behavior, check headless runs,
+across worlds. Load `runViewerMode` only in the Viewer branch. Keep server and Memory history
+local to the session. When changing worker or Viewer behavior, check headless runs,
 failure, cancellation, restart and late messages as applicable.
 
 ## Choose a project skill

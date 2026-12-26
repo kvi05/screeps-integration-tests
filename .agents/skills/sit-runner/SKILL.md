@@ -28,6 +28,8 @@ Follow one job through [the CLI](../../../bin/screeps-integration-tests.js),
 - For the Viewer pool, enqueue as pending and announce running at dequeue.
   Repeated Run replaces the same batch job. Run All restarts the suite.
   Stop All and interactive takeover clear pending jobs and stop active workers.
+  Pass discovery, launch and process-tree cleanup to `runViewerMode` only in
+  the Viewer branch. Test module loading and session isolation in `tests/viewerMode.test.js`.
   Guard against late results, including the case where a child registers after stop.
 
 ## Verify the race

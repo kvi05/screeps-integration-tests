@@ -13,6 +13,9 @@ and assertion APIs:
   constructing test situations by hand**: pause, inspect, rewind, save what
   you built.
 
+The parent process loads the Viewer server and Memory history only for `--viewer`.
+Batch runs and help output skip Viewer initialization.
+
 ## When to use which
 
 | Situation                                                 | Mode                 |

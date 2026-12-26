@@ -119,6 +119,11 @@ and other loaders manually. For example, the check cannot infer the file loaded 
 The world invokes the hooks for tick control and observation. The Viewer adapter
 handles IPC, REST and SSE outside the tick loop. See [run modes](./RUN-MODES.md).
 
+Only `--viewer` loads `src/tools/viewer/runViewerMode.js`. The CLI supplies discovery,
+worker launch and process-tree termination. Each session binds `workerMessages.js`
+to its own HTTP server, snapshot directory and Memory history. `scenarioRunner.js`
+owns the queue, frame delivery and filtering of late results from stopped jobs.
+
 `runtime/storageAdapter.js` exposes the mock server's storage and world operations.
 For snapshot launches, `orchestration/readSnapshot.js` reads and checks the input
 for both `createWorld` and the public snapshot helper. After initial setup,

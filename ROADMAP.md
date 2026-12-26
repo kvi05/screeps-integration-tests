@@ -30,14 +30,12 @@ stabilization before wider exposure.
 | Epic         | Theme                  | Why now                                                                                                                    |
 | ------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `E04`, `E06` | UI bugs (two waves)    | Broken basics block everything else: wrong scenario statuses, queue/failed not shown, inline memory, timeline-console sync |
-| `E05`        | Split CLI and UI       | The CLI still owns Viewer startup and IPC routing. See [T-0002](./tasks/0002_разделение_cli_и_viewer.md).                  |
 | `E07`        | UI polish              | Small readability fixes (minimap, hotkey hints)                                                                            |
 | `E03`        | UI global requirements | The big rocks: full history/rewind/snapshot, memory viewer, map editor, settings, Object Inspector                         |
 | `E02`        | Statistics             | More accurate carrier-coefficient scenarios, more rooms/ticks                                                              |
 | `E08`        | Public release prep    | Docs update, demo examples, gifs — before announcing in the official Discord                                               |
 
-Order within "Now": bug waves (`E04`, `E06`) and the CLI/UI split (`E05`)
-first — they unblock everything else; then `E03` features; `E02` runs in
+Bug waves (`E04`, `E06`) come first, followed by `E03` features. `E02` runs in
 parallel as hygiene; `E08` is the exit gate of this cycle.
 
 ## Next — mid-term
@@ -77,6 +75,7 @@ Directionally interesting, not scheduled:
 
 ## Completed milestones
 
+- CLI and Viewer separation (`E05`) in [T-0002](./tasks/0002_разделение_cli_и_viewer.md).
 - npm publication, CI, branch protection
 - Docs overhaul: GETTING-STARTED / API-REFERENCE / FIXTURES-GUIDE / EXAMPLES /
   INTEGRATION-TESTS / MULTI-ROOM-GUIDE / RUN-MODES / VIEWER

@@ -13,9 +13,12 @@ for a single run. See the [Viewer guide](../../../docs/VIEWER.md) for HMR.
 ## Trace the smallest affected path
 
 - For a command, follow `client/src/api/client.js` through `server.js`,
-  parent routing and `liveControl.js` in [the Viewer](../../../src/tools/viewer).
+  `runViewerMode.js`, `scenarioRunner.js` and `liveControl.js` in [the Viewer](../../../src/tools/viewer).
   Send changes to the world through the tick interceptor. Scheduling and
   worker cancellation belong to [sit-runner](../sit-runner/SKILL.md).
+- In `workerMessages.js` bind status, Memory and snapshot messages to the session.
+  Keep frame delivery and stale result suppression in `scenarioRunner.js`.
+  Exercise both with `tests/viewerMessages.test.js` and `tests/viewerMode.test.js`.
 - For updates, compare the emitted IPC payload, SSE event, client listener
   and state transition in `client/src/App.jsx`. Update `src/lib/types.js`
   and `client/src/api/types.js` together for shared frame changes. Test initial

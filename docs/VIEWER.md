@@ -9,6 +9,10 @@ services. It lives under `src/tools/viewer/` and does not affect headless
 runs. For how live mode differs from batch (headless) runs — and when to use
 which — see [RUN-MODES.md](./RUN-MODES.md).
 
+Each Viewer session has its own HTTP server and Memory history. The queue
+handles frames and filters results from cancelled jobs before forwarding other
+worker messages to the [session handler](../src/tools/viewer/workerMessages.js).
+
 ## Launch
 
 ```bash
