@@ -7,7 +7,8 @@ description: Implement or debug per-tick observations in screeps-integration-tes
 
 Find the first missing value on the path from storage to observation to report.
 Start in [observers](../../../src/lib/observers) and check when
-[world.js](../../../src/lib/orchestration/world.js) invokes the reader.
+[worldTick.js](../../../src/lib/orchestration/worldTick.js) invokes the reader.
+Use `tests/worldTick.test.js` to verify the order and sample numbers after restore.
 
 ## Choose the right clock and identity
 

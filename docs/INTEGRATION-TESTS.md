@@ -186,6 +186,13 @@ Their `dispose()` releases resources and freezes the tick count even if cleanup 
 
 ### Tick semantics
 
+Both loops call the same step from `worldTick.js`. It returns true to stop
+the current loop. A stop in `beforeTick` skips advancement and observation.
+Otherwise the step records owners before the engine runs, increments
+`ticksRun` after success and uses the original tick for events, samples and
+hooks. `run()` handles delays, profile export and finalization on exit.
+Manual `tick(n)` checks the hard limit on entry and skips throttling.
+
 Ticks are numbered from 0. The bot executes every tick, starting from the first.
 Metrics, `eventLog` and `predicate` are collected every tick (or with
 period `metrics.every` for metrics).
@@ -379,6 +386,7 @@ screeps-integration-tests/
 │   │   │   └── storageAdapter.js      # DB facade over screeps-server-mockup
 │   │   ├── orchestration/
 │   │   │   ├── initializeWorld.js     # startup and rollback
+│   │   │   ├── worldTick.js           # shared step and observation order
 │   │   │   ├── world.js               # createWorld — orchestration lifecycle
 │   │   │   ├── worldHelpers.js        # Imperative helpers (find, structures, controller, creeps, bots)
 │   │   │   ├── events.js              # Event registry (createEventRegistry, dispatchEvents)

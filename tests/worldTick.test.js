@@ -1,0 +1,184 @@
+'use strict';
+
+const { EventEmitter } = require('node:events');
+const { createWorld } = require('../src/lib/orchestration/world');
+const { prepareServer, addBots } = require('../src/lib/runtime/runtime');
+const { collectMetrics, collectBotMetrics } = require('../src/lib/observers/metrics');
+const { setTickInterceptor, clearTickInterceptor } = require('../src/lib/orchestration/tickHooks');
+const { clearWorldReports } = require('../src/lib/orchestration/worldReports');
+
+jest.mock('../src/lib/runtime/runtime', () => ({ prepareServer: jest.fn(), addBots: jest.fn() }));
+jest.mock('../src/lib/builders', () => ({ materializeRoom: jest.fn() }));
+jest.mock('../src/lib/observers/metrics', () => ({
+    ...jest.requireActual('../src/lib/observers/metrics'),
+    collectMetrics: jest.fn(),
+    collectBotMetrics: jest.fn(),
+}));
+
+const worlds = [];
+afterEach(async () => {
+    clearTickInterceptor();
+    for (const world of worlds.splice(0)) await world.dispose();
+    clearWorldReports();
+    jest.clearAllMocks();
+});
+
+async function setup(options = {}, order = []) {
+    let objects = [{ _id: 'lost', user: 'id' }];
+    const record = (name, value) => () => {
+        order.push(name);
+        return value;
+    };
+    const server = {
+        start: jest.fn(),
+        tick: jest.fn(async () => {
+            order.push('server');
+            objects = [];
+        }),
+    };
+    const adapter = {
+        db: {
+            'rooms.objects': {
+                find: () => {
+                    order.push('owners');
+                    return objects;
+                },
+                findOne: record('rcl', { level: 2 }),
+            },
+        },
+        env: {
+            keys: { MEMORY: 'mem', ROOM_EVENT_LOG: 'events' },
+            hget: record('log', '[{"objectId":"lost"}]'),
+            get: record('memory', '{"ok":true}'),
+        },
+    };
+    const engineWatch = { dispose: jest.fn(), activate: (dispose) => dispose, race: jest.fn((p) => p) };
+    prepareServer.mockResolvedValueOnce({ adapter, server, engineWatch, dispose: jest.fn() });
+    const bot = Object.assign(new EventEmitter(), { id: 'id' });
+    addBots.mockResolvedValueOnce({ bots: { a: bot }, resolvedBots: { a: {} } });
+    collectMetrics.mockImplementation(record('room', { rcl: 2 }));
+    collectBotMetrics.mockImplementation(record('bot', { cpu: 3 }));
+    const world = await createWorld({
+        rooms: [{ name: 'R' }],
+        bots: [{ username: 'a' }],
+        metrics: { every: 3, rooms: true, bots: true },
+        ...options,
+    });
+    worlds.push(world);
+    return { world, adapter, server, engineWatch };
+}
+
+test('one step from a saved tick preserves owners, hook arguments and observation order', async () => {
+    const order = [];
+    const beforeTick = jest.fn(({ tickNum, report }) => {
+        order.push(['before', tickNum, report.ticksRun]);
+    });
+    const afterTick = jest.fn(({ tickNum, report }) => {
+        order.push(['after', tickNum, report.ticksRun]);
+    });
+    const onTick = jest.fn(async (w, n) => {
+        order.push(['callback', n, w.report.ticksRun]);
+    });
+    const handler = jest.fn(async () => {
+        order.push('event');
+    });
+    const { world, server, adapter, engineWatch } = await setup(
+        {
+            tickInterceptor: { beforeTick, afterTick },
+            events: [{ atTick: 6, action: 'inspect', room: 'R', params: { v: 1 } }],
+            onTick,
+            until: {
+                predicate: async ({ report }) => {
+                    order.push(['predicate', report.ticksRun]);
+                    return true;
+                },
+            },
+        },
+        order,
+    );
+    world.report.ticksRun = 6;
+    world.registerEvent('inspect', handler);
+    await world.tick(4);
+    expect(order).toEqual([
+        ['before', 6, 6],
+        'owners',
+        'server',
+        'log',
+        'owners',
+        'room',
+        'rcl',
+        'bot',
+        'event',
+        ['callback', 6, 7],
+        ['after', 6, 7],
+        'memory',
+        ['predicate', 7],
+        'memory',
+        'rcl',
+    ]);
+    for (const hook of [beforeTick, afterTick])
+        expect(hook).toHaveBeenCalledWith({
+            tickNum: 6,
+            report: world.report,
+            adapter,
+            server,
+            bots: world.bots,
+            roomStatus: world.rooms,
+        });
+    expect(handler).toHaveBeenCalledWith(adapter, 'R', { v: 1 });
+    expect(onTick).toHaveBeenCalledWith(world, 6);
+    expect(collectBotMetrics).toHaveBeenCalledWith(adapter, 'id');
+    expect(engineWatch.race).toHaveBeenCalledTimes(1);
+    expect(world.report.objectOwners.lost).toBe('id');
+    expect(world.report.events).toEqual([{ tick: 6, objectId: 'lost' }]);
+    expect(world.report.metrics.series('bots', 'a')[0].tick).toBe(6);
+    await world.run();
+    expect(server.tick).toHaveBeenCalledTimes(1);
+});
+
+test.each(['run', 'tick'])('%s stops before server advancement and prefers explicit hooks', async (method) => {
+    const worker = jest.fn();
+    setTickInterceptor({ beforeTick: worker });
+    const beforeTick = jest.fn(async () => true);
+    const { world, server } = await setup({ tickInterceptor: { beforeTick } });
+    await world[method]();
+    expect(worker).not.toHaveBeenCalled();
+    expect(beforeTick).toHaveBeenCalledTimes(1);
+    expect(server.tick).not.toHaveBeenCalled();
+    expect(world.report.ticksRun).toBe(0);
+    expect(collectMetrics).not.toHaveBeenCalled();
+    expect(collectBotMetrics).not.toHaveBeenCalled();
+});
+
+test('manual and automatic steps share the clock and respect the hard limit', async () => {
+    const getTickDelay = jest.fn(() => 0);
+    setTickInterceptor({ getTickDelay });
+    const { world, server } = await setup({ until: { maxTicks: 7 } });
+    await world.tick(2);
+    expect(getTickDelay).not.toHaveBeenCalled();
+    await world.run();
+    expect(getTickDelay).toHaveBeenCalledTimes(4);
+    await world.tick(2);
+    expect(world.report.ticksRun).toBe(7);
+    expect(server.tick).toHaveBeenCalledTimes(7);
+    expect(world.report.events).toHaveLength(7);
+    for (const [kind, id] of [
+        ['rooms', 'R'],
+        ['bots', 'a'],
+    ]) {
+        expect(world.report.metrics.series(kind, id).map((s) => s.tick)).toEqual([0, 3, 6]);
+    }
+});
+
+test('run finalizes before rethrowing onTick errors', async () => {
+    const failure = new Error('callback');
+    const { world, engineWatch } = await setup({
+        onTick: async () => {
+            throw failure;
+        },
+    });
+    await expect(world.run()).rejects.toBe(failure);
+    expect(engineWatch.race).toHaveBeenCalledTimes(2);
+    expect(world.report.finalMemory.a).toEqual({ ok: true });
+    expect(world.report.ticksRun).toBe(1);
+});

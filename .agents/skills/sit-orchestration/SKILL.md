@@ -25,6 +25,8 @@ and distinguish caller options, per-world state and worker-wide state.
    tick, observe rooms and bots, dispatch events, await `onTick` and `afterTick`,
    evaluate the stop condition and refresh the report. Keep the pre-increment
    tick number for samples even though `report.ticksRun` has advanced.
+   Exercise [worldTick.js](../../../src/lib/orchestration/worldTick.js) through
+   both loops with `tests/worldTick.test.js` before changing the sequence.
 4. `run()` honors an existing stop reason, applies delay between ticks, exports
    profiles and finalizes on exit. `tick(n)` checks `until.maxTicks` on entry
    and shares the single-tick path. Preserve these differences when extracting code.

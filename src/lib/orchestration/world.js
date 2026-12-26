@@ -13,10 +13,7 @@ const {
     resolveSnapshotsDir,
 } = require('./initializeWorld');
 const { getBotMemory } = require('../builders/memory');
-const { readEventLog, accumulateEvents } = require('../observers/eventLog');
-const { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics } = require('../observers/metrics');
-const { checkStopCondition } = require('../observers/predicate');
-const { snapshotOwners, mergeOwners } = require('../observers/ownership');
+const { createWorldTick } = require('./worldTick');
 const { getRoomRcl } = require('./worldHelpers');
 const { finalizeReport } = require('./finalize');
 const { exportProfiles } = require('../runtime/profile');
@@ -29,120 +26,12 @@ const { trackWorldReport, freezeWorldReport } = require('./worldReports');
 const DEFAULT_MAX_TICKS = 100;
 
 /**
- * @typedef {import('../runtime/storageAdapter').StorageAdapter} StorageAdapter
  * @typedef {import('../types').WorldOpts} WorldOpts
  * @typedef {import('../types').WorldInstance} WorldInstance
- * @typedef {import('../types').WorldReport} WorldReport
  * @typedef {import('../types').RunFn} RunFn
  * @typedef {import('../types').TickFn} TickFn
  * @typedef {import('../types').DisposeFn} DisposeFn
  */
-
-// ─── Helper functions ────────────────────────────────────────────────────────
-
-/**
- * Determines the RCL of a room from its controller in `rooms.objects`.
- * Returns 0 if the room has no controller.
- *
- * @param {StorageAdapter} adapter
- * @param {string} roomName
- * @returns {Promise<number>}
- */
-async function getRcl(adapter, roomName) {
-    return getRoomRcl(adapter, roomName);
-}
-
-/**
- * Advances the server by one tick and increments the tick counter.
- *
- * @param {import('@cool-andre/screeps-server-mockup').ScreepsServer} server
- * @param {WorldReport} report
- */
-async function doServerTick(server, report) {
-    await server.tick();
-    report.ticksRun++;
-}
-
-/**
- * Runs all per-room observations for a single tick: event log, owners
- * snapshot, metrics sampling, and RCL tracking.
- *
- * @param {import('../runtime/storageAdapter').StorageAdapter} adapter
- * @param {Object<string, import('../types').RoomStatus>} roomStatus
- * @param {WorldReport} report
- * @param {import('../types').MetricsOpts} metricsConfig
- * @param {number} tickNum
- */
-async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum) {
-    /** @type {string[]} */
-    const roomNames = Object.keys(roomStatus);
-    for (const name of roomNames) {
-        try {
-            const eventLog = await readEventLog(adapter, name);
-            accumulateEvents(report, eventLog, tickNum);
-            roomStatus[name].events += eventLog.length;
-        } catch (e) {
-            report.frameworkWarnings.push(`eventLog room ${name}: ${e.message ?? String(e)}`);
-        }
-
-        // Owners snapshot
-        try {
-            const owners = await snapshotOwners(adapter, name);
-            mergeOwners(report, owners);
-        } catch (e) {
-            report.frameworkWarnings.push(`ownersSnapshot room ${name}: ${e.message ?? String(e)}`);
-        }
-
-        // Metrics sampling
-        if (metricsConfig.rooms && metricsConfig.every > 0 && tickNum % metricsConfig.every === 0) {
-            try {
-                const metrics = await collectMetrics(adapter, name);
-                sampleMetrics(report.metrics, name, metrics, tickNum);
-            } catch (e) {
-                report.frameworkWarnings.push(`metrics room ${name} tick ${tickNum}: ${e.message ?? String(e)}`);
-            }
-        }
-
-        // RCL tracking (updated each tick for availability after tick())
-        try {
-            report.finalRcl[name] = await getRcl(adapter, name);
-        } catch (e) {
-            report.frameworkWarnings.push(`RCL room ${name}: ${e.message ?? String(e)}`);
-        }
-
-        roomStatus[name].ticks++;
-    }
-}
-
-/**
- * Runs all per-bot observations for a single tick: bot metrics sampling.
- *
- * Bot metrics are opt-in (`metrics.bots: true`) and respect the same
- * `metrics.every` sampling interval as room metrics.
- *
- * @param {import('../runtime/storageAdapter').StorageAdapter} adapter
- * @param {Object<string, import('../types').Bot>} bots
- * @param {WorldReport} report
- * @param {import('../types').MetricsOpts} metricsConfig
- * @param {number} tickNum
- */
-async function observeAllBots(adapter, bots, report, metricsConfig, tickNum) {
-    if (!metricsConfig.bots || metricsConfig.every <= 0 || tickNum % metricsConfig.every !== 0) {
-        return;
-    }
-    for (const [username, bot] of Object.entries(bots)) {
-        try {
-            const metrics = await collectBotMetrics(adapter, bot.id);
-            if (metrics) {
-                sampleBotMetrics(report.metrics, username, metrics, tickNum);
-            }
-        } catch (e) {
-            report.frameworkWarnings.push(`metrics bot ${username} tick ${tickNum}: ${e.message ?? String(e)}`);
-        }
-    }
-}
-
-// ─── Main API ────────────────────────────────────────────────────────────
 
 /**
  * Main API: creates a multi-room world with any number of bots.
@@ -203,97 +92,21 @@ function bindWorld(
      *
      * @returns {import('../types').TickInterceptor|null}
      */
-    function _resolveInterceptor() {
+    function resolveInterceptor() {
         return opts.tickInterceptor || getTickInterceptor();
     }
 
-    /**
-     * One tick: collect event log / owners / metrics for each room,
-     * execute declarative events, onTick callback, predicate check.
-     *
-     * Ownership snapshot is taken BEFORE server.tick() so that
-     * objects destroyed during the tick still have their owner
-     * in report.objectOwners (see ownership.js).
-     *
-     * @param {number} tickNum  — tick number (0-based); usually passed
-     *   as `report.ticksRun` before increment so events/metrics
-     *   reference the actual tick number.
-     * @param {WorldInstance} worldInstance — needed for `opts.onTick` callback
-     * @returns {Promise<boolean>} true if the test should stop
-     */
-    async function doTick(tickNum, worldInstance) {
-        // ── Tick interceptor: before tick ────────────────────────────────
-        // Extension point for tools (viewer, profiler, debugger).
-        // Core never knows what the interceptor does.
-        const interceptor = _resolveInterceptor();
-        if (interceptor && interceptor.beforeTick) {
-            const shouldStop = await interceptor.beforeTick({
-                tickNum,
-                adapter,
-                report,
-                roomStatus,
-                bots,
-                server,
-            });
-            if (shouldStop) return true;
-        }
-
-        // Ownership snapshot BEFORE tick — captures objects that may be destroyed
-        for (const name of Object.keys(roomStatus)) {
-            try {
-                const owners = await snapshotOwners(adapter, name);
-                mergeOwners(report, owners);
-            } catch {
-                // non-critical
-            }
-        }
-
-        // An engine crash rejects with ENGINE_CRASH instead of hanging
-        // server.tick() forever (signal-deaths are silent in the mockup).
-        await engineWatch.race(doServerTick(server, report));
-        await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum);
-        await observeAllBots(adapter, bots, report, metricsConfig, tickNum);
-
-        // Events (declarative)
-        await dispatchEvents(opts.events, tickNum, adapter);
-
-        // onTick callback
-        if (opts.onTick) {
-            await opts.onTick(worldInstance, tickNum);
-        }
-
-        // ── Tick interceptor: after tick ─────────────────────────────────
-        if (interceptor && interceptor.afterTick) {
-            await interceptor.afterTick({
-                tickNum,
-                adapter,
-                report,
-                roomStatus,
-                bots,
-                server,
-            });
-        }
-
-        // Predicate check
-        const { shouldStop } = await checkStopCondition(
-            opts,
-            report,
-            server,
-            bots,
-            worldInstance.readMemory,
-            worldInstance.getEventLog,
-        );
-
-        // Keep world.report current after each tick
-        // (finalMemory, wallClockMs, RCL, profileText, profileCallgrind)
-        try {
-            await finalizeReport(report, startTime, bots, adapter, roomStatus, resolvedBots, getBotMemory, getRcl);
-        } catch (e) {
-            report.frameworkWarnings.push(`finalizeReport tick ${tickNum}: ${e.message ?? String(e)}`);
-        }
-
-        return shouldStop;
-    }
+    const finalize = () =>
+        finalizeReport(report, startTime, bots, adapter, roomStatus, resolvedBots, getBotMemory, getRoomRcl);
+    const doTick = createWorldTick({
+        adapter,
+        metricsConfig,
+        engineWatch,
+        dispatchEvents,
+        opts,
+        resolveInterceptor,
+        finalize,
+    });
 
     /**
      * Main run: executes ticks until the scenario ends.
@@ -321,12 +134,12 @@ function bindWorld(
             // Don't tick if the scenario is already stopped
             if (!report.stopReason) {
                 while (report.ticksRun < maxTicks) {
-                    if (await doTick(report.ticksRun, world)) {
+                    if (await doTick(world)) {
                         break;
                     }
 
                     // ── Tick interceptor: speed throttling ────────────────────
-                    const interceptor = _resolveInterceptor();
+                    const interceptor = resolveInterceptor();
                     if (interceptor && interceptor.getTickDelay) {
                         const delayMs = interceptor.getTickDelay();
                         if (delayMs > 0) {
@@ -342,16 +155,7 @@ function bindWorld(
         // Same guard as in doTick: an engine death must not hang the
         // profile-export tick.
         await engineWatch.race(exportProfiles(resolvedBots, world.writeMemory, server, report));
-        const result = await finalizeReport(
-            report,
-            startTime,
-            bots,
-            adapter,
-            roomStatus,
-            resolvedBots,
-            getBotMemory,
-            getRcl,
-        );
+        const result = await finalize();
 
         if (runError) {
             throw runError;
@@ -376,7 +180,7 @@ function bindWorld(
         }
 
         for (let i = 0; i < n; i++) {
-            if (await doTick(report.ticksRun, world)) {
+            if (await doTick(world)) {
                 break;
             }
         }
@@ -419,8 +223,6 @@ function bindWorld(
 module.exports = {
     createWorld,
     buildCanonicalRoom,
-    // For unit tests
-    observeAllBots,
     resolveDistDir,
     resolveCacheBase,
     resolveSnapshotsDir,

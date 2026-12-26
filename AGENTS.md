@@ -45,6 +45,8 @@ only fully initialized worlds. Keep reports per world. Aggregate only scenario c
 across worlds. Load `runViewerMode` only in the Viewer branch. Keep server and Memory history
 local to the session. When changing worker or Viewer behavior, check headless runs,
 failure, cancellation, restart and late messages as applicable.
+Keep iteration and throttling in `world.js`. Both loops use `worldTick.js`
+for a single step and record samples against the pre-increment tick.
 
 ## Choose a project skill
 

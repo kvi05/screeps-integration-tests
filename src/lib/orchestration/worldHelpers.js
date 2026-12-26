@@ -140,7 +140,7 @@ function addIdAlias(doc) {
 
 /**
  * Reads the RCL of a room directly from the adapter's DB.
- * Sole RCL implementation — used by world.js's thin wrapper and
+ * Sole RCL implementation — used by worldTick.js, finalization and
  * by the bound `getRcl` helper on WorldInstance.
  *
  * @param {StorageAdapter} adapter
