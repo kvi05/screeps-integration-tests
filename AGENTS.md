@@ -86,3 +86,5 @@ stays outside Git.
    Inspect the diff and report any checks that could not run.
 4. For a release or publication audit follow [sit-release](./.agents/skills/sit-release/SKILL.md).
    Distinguish preparation from authorization to push tags or publish.
+   Publishing a stable GitHub Release triggers npm publication through
+   [publish.yml](./.github/workflows/publish.yml). Manual runs only verify a tag.

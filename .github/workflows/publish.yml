@@ -1,0 +1,147 @@
+name: Publish npm package
+
+on:
+    release:
+        types: [published]
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: Stable tag to verify without publishing (vMAJOR.MINOR.PATCH)
+                required: true
+                type: string
+
+permissions:
+    contents: read
+    actions: read
+
+env:
+    RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    HUSKY: '0'
+
+jobs:
+    verify:
+        if: >-
+            github.repository == 'kvi05/screeps-integration-tests' &&
+            (github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft))
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        outputs:
+            sha: ${{ steps.source.outputs.sha }}
+            integrity: ${{ steps.pack.outputs.integrity }}
+            artifact: ${{ steps.pack.outputs.artifact }}
+            state: ${{ steps.registry.outputs.state }}
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  ref: ${{ github.sha }}
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: '24'
+                  package-manager-cache: false
+            - name: Verify tag, commit, toolchain and CI
+              id: source
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node scripts/release.js source
+            - name: Validate release notes and pack the exact commit once
+              id: pack
+              env:
+                  SHA: ${{ steps.source.outputs.sha }}
+                  VERSION: ${{ steps.source.outputs.version }}
+              run: |
+                  git worktree add --detach "$RUNNER_TEMP/candidate" "$SHA"
+                  cd "$RUNNER_TEMP/candidate"
+                  test "$(git rev-parse HEAD)" = "$SHA"
+                  node "$GITHUB_WORKSPACE/.agents/skills/sit-release/scripts/check-release.js" "$VERSION"
+                  mkdir "$RUNNER_TEMP/package"
+                  npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/package" > "$RUNNER_TEMP/pack.json"
+                  cd "$RUNNER_TEMP/package"
+                  mv "screeps-integration-tests-$VERSION.tgz" package.tgz
+                  jq -er '.[0].integrity' "$RUNNER_TEMP/pack.json" > integrity.txt
+                  echo "integrity=$(cat integrity.txt)" >> "$GITHUB_OUTPUT"
+                  echo "artifact=npm-$SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+                  echo "$RELEASE_TAG $SHA $(cat integrity.txt)" >> "$GITHUB_STEP_SUMMARY"
+            - name: Verify archive and compare npm integrity before the dry run
+              id: registry
+              env:
+                  DIGEST: ${{ steps.pack.outputs.integrity }}
+              run: node scripts/release.js registry "$RUNNER_TEMP/package/package.tgz" "$DIGEST"
+            - name: Install in an empty project and exercise the shipped CLI, bot and Viewer
+              run: |
+                  cd "$(mktemp -d)"
+                  npm init -y
+                  npm install --no-audit --no-fund --save-dev "$RUNNER_TEMP/package/package.tgz"
+                  node "$GITHUB_WORKSPACE/scripts/check-package.js" node_modules/screeps-integration-tests
+                  test "$(./node_modules/.bin/sit --version)" = "$RELEASE_TAG"
+                  ./node_modules/.bin/sit demo
+            - name: Dry run for an unpublished version
+              if: steps.registry.outputs.state == 'missing'
+              run: npm publish "$RUNNER_TEMP/package/package.tgz" --dry-run --ignore-scripts --registry=https://registry.npmjs.org/ --tag latest
+            - name: Recheck the archive after installation
+              env:
+                  DIGEST: ${{ steps.pack.outputs.integrity }}
+              run: node scripts/release.js archive "$RUNNER_TEMP/package/package.tgz" "$DIGEST"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: ${{ steps.pack.outputs.artifact }}
+                  path: ${{ runner.temp }}/package/
+                  if-no-files-found: error
+                  compression-level: 0
+
+    publish:
+        needs: verify
+        if: >-
+            github.event_name == 'release' && !github.event.release.prerelease &&
+            !github.event.release.draft && needs.verify.outputs.state == 'missing'
+        runs-on: ubuntu-latest
+        environment: npm
+        timeout-minutes: 10
+        concurrency:
+            group: npm-publish-${{ github.event.release.tag_name }}
+            cancel-in-progress: false
+        permissions:
+            contents: read
+            actions: read
+            id-token: write
+        env:
+            DIGEST: ${{ needs.verify.outputs.integrity }}
+            SHA: ${{ needs.verify.outputs.sha }}
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  ref: ${{ github.sha }}
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: '24'
+                  package-manager-cache: false
+            - uses: actions/download-artifact@v8
+              with:
+                  name: ${{ needs.verify.outputs.artifact }}
+                  path: ${{ runner.temp }}/package
+            - name: Recheck release after any environment approval
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  test "$(git rev-parse HEAD)" = "$SHA"
+                  node scripts/release.js source
+            - name: Verify transferred bytes and check for a completed publication
+              id: registry
+              run: |
+                  test "$(cat "$RUNNER_TEMP/package/integrity.txt")" = "$DIGEST"
+                  node scripts/release.js registry "$RUNNER_TEMP/package/package.tgz" "$DIGEST"
+            - name: Publish the tested tarball via OIDC
+              if: steps.registry.outputs.state == 'missing'
+              run: npm publish "$RUNNER_TEMP/package/package.tgz" --ignore-scripts --registry=https://registry.npmjs.org/ --tag latest
+            - name: Confirm registry integrity and latest
+              if: steps.registry.outputs.state == 'missing'
+              run: |
+                  for delay in 0 5 10 20 30; do
+                      sleep "$delay"
+                      if node scripts/release.js confirm "$RUNNER_TEMP/package/package.tgz" "$DIGEST"; then exit 0; fi
+                  done
+                  exit 1

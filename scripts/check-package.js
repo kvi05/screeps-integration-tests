@@ -12,6 +12,9 @@ async function checkPackage(root) {
     assert.ok(fs.existsSync(path.join(config.distDir, 'main.js')));
     assert.ok(fs.existsSync(path.join(config.scenariosDir, 'smoke-empty.scenario.js')));
     assert.ok(!fs.existsSync(path.join(root, 'src/tools/viewer/client')));
+    for (const entry of ['.agents', '.github', 'AGENTS.md', 'tasks', 'backlog']) {
+        assert.ok(!fs.existsSync(path.join(root, entry)), `Unexpected package entry: ${entry}`);
+    }
 
     const { createUiServer } = require(path.join(root, 'src/tools/viewer/server.js'));
     const server = await createUiServer();

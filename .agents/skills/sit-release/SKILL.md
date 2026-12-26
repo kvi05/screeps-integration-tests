@@ -16,8 +16,9 @@ each external write confirm that the user's request covers that operation.
    its branch protections, existing releases and any publish workflows.
    Preserve unrelated edits and use a release branch for required review.
 2. Check `npm view screeps-integration-tests versions dist-tags maintainers --json`
-   against `https://registry.npmjs.org/`. Check GitHub access and `npm whoami`
-   for publication. Use npm's browser login or approval flow when needed.
+   against `https://registry.npmjs.org/`. Check GitHub access and the
+   [Trusted Publishing setup](../../../CONTRIBUTING.md#one-time-owner-setup).
+   A local npm login is unnecessary for the workflow.
    Never collect credentials in chat.
 3. Compare the previous published tag to the candidate with `git log` and
    `git diff`. Include direct commits and nested PRs. Review public exports,
@@ -58,14 +59,20 @@ each external write confirm that the user's request covers that operation.
 2. Create an annotated tag on the tested commit with
    `git tag -a vVERSION SHA -m "vVERSION"`. Push only that tag with
    `git push origin refs/tags/vVERSION`. Verify its peeled SHA via
-   `git ls-remote origin "refs/tags/vVERSION*"`. For a GitHub Release, use
+   `git ls-remote origin "refs/tags/vVERSION*"`. Require successful push or
+   manual CI on the peeled SHA. Verify with
+   `gh workflow run publish.yml --ref main -f tag=vVERSION` when authorized.
+   Publishing the stable GitHub Release triggers npm publication. Confirm
+   authorization for both operations before running
    `gh release create vVERSION --verify-tag --title vVERSION --notes-file NOTES`
    with the reviewed body. Mark prereleases explicitly.
-3. If no workflow publishes it, run
-   `npm publish ARCHIVE --registry=https://registry.npmjs.org/ --tag latest`
-   for a new stable latest. Use the intended non-latest dist-tag for prereleases
-   or maintenance lines. Compare `npm view screeps-integration-tests@VERSION dist.integrity`
-   with the tested archive, verify dist-tags and check the GitHub URL.
+3. Monitor [publish.yml](../../../.github/workflows/publish.yml). Check the
+   SHA, CI run, archive digest and `npm` environment before approval. Only
+   the release job uses OIDC. Verify npm `dist.integrity` against that run's
+   artifact and confirm `latest`. Test gating with
+   `npm test -- --runInBand tests/release.test.js`. Dry runs cannot prove OIDC.
 4. On a timeout or partial failure, query both services before retrying.
    Stop on conflicts or missing access. Report commit, checks, links, archive
    integrity and the exact remaining step. Keep the tested archive for resumption.
+   Follow [partial release recovery](../../../CONTRIBUTING.md#recover-a-partial-release)
+   for existing versions, expired artifacts or historical tags without the workflow.
