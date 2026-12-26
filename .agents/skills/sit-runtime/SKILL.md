@@ -28,6 +28,7 @@ startup phase before changing retry, timeout or teardown behavior.
   storage error and intentional shutdown. Stop monitoring before teardown.
 - Track ownership of each listener, timer, child and cache directory. Clean up
   partially acquired resources when initialization throws before handoff.
+  Check `orchestration/initializeWorld.js` for rollback after `prepareServer`.
   Keep another world's processes and files intact.
 
 ## Verify by failure mode

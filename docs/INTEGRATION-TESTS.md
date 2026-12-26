@@ -139,14 +139,16 @@ the mockup server's global environment.
 ## 2. Scenario lifecycle
 
 ```
-1. createWorld(opts)
+1. createWorld(opts) → initializeWorld
    ├─ prepareServer()            ← ScreepsServer + rooms + terrain
    ├─ addBots()                  ← users + code + memory + console
    ├─ buildCanonicalRoom()       ← spec + fixture + overrides
    ├─ materializeRoom per room   ← controller / sources / structures / creeps / hostiles
    ├─ server.start()
    ├─ setBotMemory per bot       ← memory fixture (per username)
-   └─ install console handlers   ← per bot
+   ├─ install console handlers   ← per bot
+   ├─ restore snapshot if supplied, remapping owners
+   └─ bind world methods and register the report
 
 2. world.run() / world.tick(n)
    ├─ for each tick:
@@ -175,6 +177,12 @@ the mockup server's global environment.
 4. assert*()
 5. world.dispose()               ← mandatory in finally
 ```
+
+`initializeWorld.js` owns the server until the world factory returns. It unwinds
+helpers, console listeners and the runtime in reverse order on failure. After
+`server.start()` the active engine watch wraps runtime disposal. A cleanup
+error is logged separately. Only successful worlds enter `worldReports.js`.
+Their `dispose()` releases resources and freezes the tick count even if cleanup fails.
 
 ### Tick semantics
 
@@ -370,6 +378,7 @@ screeps-integration-tests/
 │   │   │   ├── profile.js             # saveCallgrind + exportProfiles
 │   │   │   └── storageAdapter.js      # DB facade over screeps-server-mockup
 │   │   ├── orchestration/
+│   │   │   ├── initializeWorld.js     # startup and rollback
 │   │   │   ├── world.js               # createWorld — orchestration lifecycle
 │   │   │   ├── worldHelpers.js        # Imperative helpers (find, structures, controller, creeps, bots)
 │   │   │   ├── events.js              # Event registry (createEventRegistry, dispatchEvents)

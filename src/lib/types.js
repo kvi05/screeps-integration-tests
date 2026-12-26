@@ -877,6 +877,24 @@
  */
 
 /**
+ * Per-world resources passed synchronously to the world factory.
+ * @typedef {Object} InitializedWorld
+ * @property {ScreepsServer} server
+ * @property {StorageAdapter} adapter
+ * @property {EngineWatch} engineWatch
+ * @property {Object<string,Bot>} bots
+ * @property {Object<string,ResolvedBotSpec>} resolvedBots
+ * @property {WorldReport} report
+ * @property {Object<string,RoomStatus>} roomStatus
+ * @property {MetricsOpts} metricsConfig
+ * @property {number} startTime
+ * @property {RegisterEventFn} registerEvent
+ * @property {ReturnType<typeof import('./orchestration/events').createEventRegistry>['dispatch']} dispatchEvents
+ * @property {ReturnType<typeof import('./orchestration/worldHelpers').createWorldHelpers>} helpers
+ * @property {DisposeFn} release — clean up helpers, engine watch and server
+ */
+
+/**
  * Options for `loadBotModules`.
  *
  * @typedef {Object} LoadBotOpts

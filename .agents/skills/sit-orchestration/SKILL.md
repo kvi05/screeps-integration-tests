@@ -16,6 +16,9 @@ and distinguish caller options, per-world state and worker-wide state.
    Derive missing room and bot specs from metadata. Preserve explicit overrides.
 2. Prepare the server, add bots, resolve per-room ownership, materialize, start,
    activate the engine watch and initialize bot state. Restore after initialization.
+   In `initializeWorld.js` register cleanup as each resource is acquired.
+   Replace raw disposal with the wrapped function after activation. Test rollback
+   and report registration at handoff with `tests/initializeWorld.test.js`.
    Remap old owners to fresh bot IDs and resume from saved `env.gameTime`.
 3. Prefer `opts.tickInterceptor` over the worker hook. A stop from `beforeTick`
    must skip engine advancement. Otherwise snapshot owners, run the guarded server

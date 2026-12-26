@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Failed world initialization now releases the server and console listeners,
+  preserves the startup error and leaves scenario totals unchanged. Concurrent
+  world starts use distinct cache directories.
+
 ## [3.1.0] — 2026-12-25
 
 ### Added

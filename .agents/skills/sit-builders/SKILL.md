@@ -7,7 +7,7 @@ description: Change spec constructors, room and Memory fixtures, overrides, terr
 
 Trace the input through [spec.js](../../../src/lib/builders/spec.js),
 [roomFixture.js](../../../src/lib/fixtures/roomFixture.js), `buildCanonicalRoom`
-in `src/lib/orchestration/world.js` and [materialize.js](../../../src/lib/builders/materialize.js).
+in `src/lib/orchestration/initializeWorld.js` and [materialize.js](../../../src/lib/builders/materialize.js).
 Find the first stage that loses or changes the value.
 
 ## Keep the stages separate

@@ -40,7 +40,8 @@ backlog out of Git. Exclude agent files from the npm package.
 | `bin/`, `src/runScenario.js`, `src/tools/viewer/` | Wire CLI, workers and Viewer adapters. Keep IPC, HTTP, SSE and rendering outside the world loop.                                      |
 
 Preserve scenario isolation. Export async `run(opts)` and always dispose each
-world in `finally`. Keep reports per world. Aggregate only scenario counters
+world in `finally`. Until handoff, `initializeWorld` owns rollback. Register
+only fully initialized worlds. Keep reports per world. Aggregate only scenario counters
 across worlds. Load `runViewerMode` only in the Viewer branch. Keep server and Memory history
 local to the session. When changing worker or Viewer behavior, check headless runs,
 failure, cancellation, restart and late messages as applicable.
