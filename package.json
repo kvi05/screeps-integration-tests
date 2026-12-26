@@ -83,6 +83,8 @@
         "tree-kill": "^1.2.2"
     },
     "devDependencies": {
+        "@babel/parser": "^7.29.21",
+        "@babel/traverse": "^7.29.20",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
         "globals": "^17.15.1",

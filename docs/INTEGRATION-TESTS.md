@@ -85,6 +85,33 @@ Seven layers:
   provides query, aggregation, and CSV export → `metricAssertions.js` for assertions →
   `metricRegression.js` for baseline comparison.
 
+### Dependency checks
+
+`npm test` includes [the architecture suite](../tests/architecture.test.js).
+Use this command to run the suite on its own.
+
+```bash
+npm test -- --runInBand tests/architecture.test.js
+```
+
+The check starts at every `.js` file in `src/lib/` and follows local CommonJS
+dependencies through shared helpers. It reports cycles and paths into `bin/`,
+`src/tools/`, `src/public/` or the root facade `src/index.js`. Each arrow starts
+at the importing file, line and column. Adapters can import the library.
+The seven layers have no fixed ordering relative to one another.
+
+The suite parses source without running it or starting a server. It follows direct
+`require()` calls anywhere in the file, including inside functions, with a string
+literal or a template without substitutions. It resolves relative paths, directory
+indexes and package self-references through `package.json` exports. A missing
+local target fails the check. Comments, JSDoc, example strings and locally
+shadowed `require` functions create no edges.
+
+The graph covers JavaScript sources in `src/` and `bin/`, excluding the Vite client,
+build output, caches and dependencies. Review computed paths, aliases of `require`
+and other loaders manually. For example, the check cannot infer the file loaded by
+`require(filePath)` in the fixture registry.
+
 ### Tool and storage interfaces
 
 `src/runScenario.js` installs a worker-scoped `TickInterceptor` through

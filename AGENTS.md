@@ -17,8 +17,11 @@ backlog out of Git. Exclude agent files from the npm package.
 - Implement external interfaces in adapters and wire them at the entry point
   or factory that owns their lifetime. Pass dependencies explicitly. Avoid
   circular imports, hidden mutable state and imports from `bin/`, `src/tools/`
-  or `src/public/` inside `src/lib/`. Test callers with a small fake and test
-  the real adapter at its boundary.
+  or `src/public/` inside `src/lib/`. Keep the root facade `src/index.js` out
+  of the library, including package self-imports. Run the
+  [dependency checks](./docs/INTEGRATION-TESTS.md#dependency-checks) and inspect
+  computed paths manually. Test callers with a small fake and test the real
+  adapter at its boundary.
 - Use CommonJS with `'use strict';` on Node. The separate Vite client uses ESM.
   Keep `src/index.js` and `src/public/*.js` thin. For a public subpath, match
   the implementation, documented re-export and `package.json` exports map.

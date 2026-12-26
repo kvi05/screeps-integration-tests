@@ -20,12 +20,17 @@ Work from the repository root. Read only the specialist skills touched by the ch
    pause control belongs in a `TickInterceptor` supplied by the worker. The world
    should never import the Viewer or send IPC. Access storage through `StorageAdapter`.
 4. Check for back edges via index files, package self-imports and helpers. In
-   `src/lib` keep runtime dependencies on `bin`, `src/tools` and `src/public` out.
+   `src/lib` keep runtime dependencies on `bin`, `src/tools`, `src/public` and
+   the root facade `src/index.js` out.
    Distinguish JSDoc type references from executable imports. Resolve a cycle by
    moving ownership or injecting a capability. A delayed import can still form a cycle.
 
 ## Verify the contract
 
+- Run `npm test -- --runInBand tests/architecture.test.js`. Follow the reported
+  import sites through the chain. The [static check](../../../docs/INTEGRATION-TESTS.md#dependency-checks)
+  follows literal `require()` calls, including lazy ones. Trace computed paths
+  and loader aliases manually. Cover rule changes with a small graph in the suite.
 - For public changes follow [CONTRIBUTING.md](../../../CONTRIBUTING.md). Trace the
   implementation through `src/index.js` or a thin `src/public` facade to the root
   exports map. Exercise the consumer's package import and update the
