@@ -241,6 +241,21 @@ describe('collectSnapshot', () => {
 
     // ── Terrain caching ──────────────────────────────────────────────────────
 
+    it('preserves string terrain types and isolates layouts with the same room name', async () => {
+        const roomStatus = makeRoomStatus(['W0N1']);
+        const plain = createFakeAdapter([], { W0N1: plainsTerrain() });
+        const mountain = createFakeAdapter([]);
+        mountain.world.getTerrain = async () => ({
+            get(x, y) {
+                if (x === 23 && y === 24) return 'wall';
+                if (x === 25 && y === 24) return 'swamp';
+                return 'plain';
+            },
+        });
+        expect((await collectSnapshot(plain, roomStatus, {}, 0)).terrain.W0N1[24].slice(23, 26)).toBe('...');
+        expect((await collectSnapshot(mountain, roomStatus, {}, 0)).terrain.W0N1[24].slice(23, 26)).toBe('#.~');
+    });
+
     it('caches terrain — getTerrain called once per room across two calls', async () => {
         let getTerrainCalls = 0;
         const adapter = {

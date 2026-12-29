@@ -33,12 +33,30 @@
  */
 
 /**
+ * A Screeps RoomVisual command. Coordinates are local to the room.
+ * @typedef {Object} RoomVisualCommand
+ * @property {'c'|'l'|'r'|'p'|'t'} t
+ * @property {number} [x]
+ * @property {number} [y]
+ * @property {number} [x1]
+ * @property {number} [y1]
+ * @property {number} [x2]
+ * @property {number} [y2]
+ * @property {number} [w]
+ * @property {number} [h]
+ * @property {number[][]} [points]
+ * @property {string} [text]
+ * @property {Object} [s]
+ */
+
+/**
  * A single tick snapshot.
  *
  * @typedef {Object} Frame
  * @property {number} gameTime
  * @property {FrameObject[]} objects
  * @property {Object<string,string[]>} [terrain]
+ * @property {Object<string,RoomVisualCommand[]>} [visuals]
  * @property {Array<{level: 'error'|'warn'|'info', message: string, bot: string}>} [console]
  *   Structured console entries for this tick. Mirrors the canonical `Frame`
  *   typedef in `src/lib/types.js`.

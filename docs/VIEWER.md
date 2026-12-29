@@ -37,15 +37,15 @@ bundled bot. Only contributors editing the UI need the Vite client dependencies.
 
 ## Screens and panels
 
-| Panel                | What it does                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| **Canvas stage**     | Rooms rendered per tick. Drag to pan, scroll to zoom, click a tile to select it.    |
-| **Object Inspector** | Objects on the selected tile with full properties; type filter and search.          |
-| **Console**          | Bot logs (`console` output) with level filter, search, and click-to-jump-to-tick.   |
-| **Metrics**          | Metric charts (RCL, energy, creeps, tower…) via Chart.js + latest-values table.     |
-| **Resources**        | Live resource usage: backend RSS/heap/CPU, browser JS heap, buffer fill, storage.   |
-| **MiniMap**          | Room overview; click to navigate between rooms.                                     |
-| **Scenario Manager** | Lists `*.scenario.js` from `scenariosDir`; run one or all, headless or interactive. |
+| Panel                | What it does                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Canvas stage**     | Rooms and room-scoped `RoomVisual` commands rendered per tick. Drag to pan, scroll to zoom, click a tile to select it. |
+| **Object Inspector** | Objects on the selected tile with full properties; type filter and search.                                             |
+| **Console**          | Bot logs (`console` output) with level filter, search, and click-to-jump-to-tick.                                      |
+| **Metrics**          | Metric charts (RCL, energy, creeps, tower…) via Chart.js + latest-values table.                                        |
+| **Resources**        | Live resource usage: backend RSS/heap/CPU, browser JS heap, buffer fill, storage.                                      |
+| **MiniMap**          | Room overview; click to navigate between rooms.                                                                        |
+| **Scenario Manager** | Lists `*.scenario.js` from `scenariosDir`; run one or all, headless or interactive.                                    |
 
 ## Timeline, replay, snapshots
 

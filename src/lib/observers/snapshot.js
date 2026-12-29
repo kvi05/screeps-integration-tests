@@ -24,11 +24,10 @@
 // ─── Terrain cache ──────────────────────────────────────────────────────────
 
 /**
- * Cached terrain data keyed by room name.
- * Terrain is static — collected once per room, reused across ticks.
- * @type {Object<string, string[]>}
+ * Terrain is static within a world and is reused across its ticks.
+ * @type {WeakMap<object, Map<string, string[]>>}
  */
-const terrainCache = Object.create(null);
+let terrainByWorld = new WeakMap();
 
 /**
  * Collects terrain for a single room, caching the result.
@@ -38,8 +37,12 @@ const terrainCache = Object.create(null);
  * @returns {Promise<string[]|null>} — terrain rows (50 strings of 50 chars), or null
  */
 async function getTerrainCached(adapter, roomName) {
-    if (terrainCache[roomName]) {
-        return terrainCache[roomName];
+    if (!terrainByWorld.has(adapter)) {
+        terrainByWorld.set(adapter, new Map());
+    }
+    const terrainCache = terrainByWorld.get(adapter);
+    if (terrainCache.has(roomName)) {
+        return terrainCache.get(roomName);
     }
     try {
         const matrix = await adapter.world.getTerrain(roomName);
@@ -50,9 +53,9 @@ async function getTerrainCached(adapter, roomName) {
             let row = '';
             for (let x = 0; x < 50; x++) {
                 const tile = matrix.get(x, y);
-                if (tile === 1) {
+                if (tile === 'wall' || tile === 1) {
                     row += '#'; // wall
-                } else if (tile === 2) {
+                } else if (tile === 'swamp' || tile === 2) {
                     row += '~'; // swamp
                 } else {
                     row += '.'; // plain
@@ -60,7 +63,7 @@ async function getTerrainCached(adapter, roomName) {
             }
             rows.push(row);
         }
-        terrainCache[roomName] = rows;
+        terrainCache.set(roomName, rows);
         return rows;
     } catch {
         return null;
@@ -210,9 +213,7 @@ async function collectSnapshot(adapter, roomStatus, report, tickNum) {
  * Clears the terrain cache. Use in test teardown to prevent cross-test pollution.
  */
 function clearTerrainCache() {
-    for (const key of Object.keys(terrainCache)) {
-        delete terrainCache[key];
-    }
+    terrainByWorld = new WeakMap();
 }
 
 module.exports = { collectSnapshot, clearTerrainCache };

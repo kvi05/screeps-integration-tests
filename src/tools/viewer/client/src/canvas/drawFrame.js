@@ -4,6 +4,7 @@
 
 import { lerp, tPos, tFx, nextLocal, creepFacing } from './layout';
 import { circle } from './primitives';
+import { drawRoomVisuals } from './roomVisuals';
 
 const CREEP_SIZE_TILES = 1.25;
 
@@ -121,7 +122,7 @@ function indexById(objects) {
  * @param {{sprites: SpriteCache, layers: StaticLayers, layout: StageLayout, showVisuals: boolean, selectedId?: string|null}} opts
  */
 export function drawFrame(ctx, recording, tick, sub, opts) {
-    const { sprites, layers, layout, selectedId } = opts;
+    const { sprites, layers, layout, selectedId, showVisuals } = opts;
     const frames = recording.frames;
     const count = frames.length;
     const i = Math.max(0, Math.min(count - 1, tick));
@@ -206,6 +207,8 @@ export function drawFrame(ctx, recording, tick, sub, opts) {
                 drawSprite(ctx, sprite, p.wx, p.wy, creepFacing(frames, i + 1, n._id, layout), sub, sprites.isNpc(n));
         }
     }
+
+    if (showVisuals) drawRoomVisuals(ctx, base.visuals, off);
 
     // 4) Selected object highlight — thick pulsing outline
     if (selectedId) {

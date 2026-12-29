@@ -322,6 +322,24 @@ describe('beforeTick — stepping from running', () => {
 // ─── afterTick ──────────────────────────────────────────────────────────────
 
 describe('afterTick', () => {
+    it('sends room visuals from the engine tick and skips malformed commands', async () => {
+        const interceptor = createViewerInterceptor({ scenarioPath: '/t.js' });
+        const ctx = makeCtx(5);
+        const marker = { t: 'c', x: 23, y: 24, s: { stroke: '#55d6be' } };
+        ctx.bots = { one: { id: 'a' }, two: { id: 'b' } };
+        ctx.adapter.env = {
+            keys: { ROOM_VISUAL: 'roomVisual:', GAMETIME: 'gameTime' },
+            get: jest.fn(
+                async (key) => ({ gameTime: '100', 'roomVisual:a,W0N1,99': `bad\n${JSON.stringify(marker)}` })[key],
+            ),
+        };
+        await interceptor.afterTick(ctx);
+        expect(sendMock).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'viewer:frame', visuals: { W0N1: [marker] } }),
+        );
+        expect(ctx.adapter.env.get).toHaveBeenCalledWith('roomVisual:b,W0N1,99');
+    });
+
     it('sends viewer:frame via process.send', async () => {
         const interceptor = createViewerInterceptor({ scenarioPath: '/t.js' });
         sendMock.mockClear();

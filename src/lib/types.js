@@ -440,6 +440,7 @@
  * @property {number} gameTime
  * @property {FrameObject[]} objects
  * @property {Object<string,string[]>} [terrain]  — roomName → terrain rows
+ * @property {Object<string,Object[]>} [visuals] — roomName → Screeps RoomVisual commands
  * @property {Array<{level:string, message:string, bot:string}>} [console] — structured console entries for this tick
  */
 

@@ -342,6 +342,7 @@ export default function App() {
                                     gameTime: data.gameTime,
                                     objects: data.objects || [],
                                     console: data.console || [],
+                                    visuals: data.visuals,
                                 },
                             ];
                             if (newFrames.length > replayBufferRef.current) {

@@ -9,11 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Viewer draws room-scoped `RoomVisual` commands on the live canvas and in buffered replay. [Viewer guide](./docs/VIEWER.md).
+
 - Development benchmarks for real Screeps ticks, SIT observations, Viewer
   delivery and batch throughput. Compare checkouts using fixed workloads and
   machine-readable paired results. [Run the benchmark](./CONTRIBUTING.md#tick-performance-benchmark).
 
 ### Fixed
+
+- The Viewer preserves walls and swamps from the mock server's terrain matrix.
 
 - Driver-reported bot exceptions retain error severity in SIT reports and the
   Viewer console, including plain JavaScript `Error` instances.

@@ -24,6 +24,7 @@ const { getBotMemory } = require('../../lib/builders/memory');
 const { computeMemoryDiff } = require('./memoryDiff');
 const { collectFullDump, restoreFromDump } = require('./dbDump');
 const { rewindToTick } = require('./rewind');
+const { collectRoomVisuals } = require('./roomVisuals');
 
 /**
  * @typedef {import('../../lib/types').TickInterceptor} TickInterceptor
@@ -360,6 +361,7 @@ function createViewerInterceptor(opts = {}) {
 
             try {
                 const snapshot = await collectSnapshot(ctx.adapter, ctx.roomStatus, ctx.report, ctx.tickNum);
+                snapshot.visuals = await collectRoomVisuals(ctx).catch(() => undefined);
                 snapshot._sentAt = Date.now();
                 snapshot._size = JSON.stringify(snapshot).length;
                 process.send({ type: 'viewer:frame', ...snapshot });
