@@ -47,7 +47,7 @@ const _worlds = [];
 
 /**
  * Register a world report for cross-world aggregation. Called by `world.js`
- * right after a world's report is created.
+ * after successful initialization, just before handing the world to its caller.
  *
  * @param {import('../types').WorldReport} report
  * @returns {void}

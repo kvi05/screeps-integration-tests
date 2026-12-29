@@ -102,6 +102,10 @@ npx screeps-integration-tests --build
 
 ## CLI flags
 
+`npx sit demo` runs the bundled bot and smoke scenario. It skips project config
+discovery and ignores `BOT_DIST_DIR`. Add `--viewer` for live mode. Omit
+`demo` to use your own config, scenario and bot.
+
 Flags use camelCase and mirror the config keys 1:1 (`--distDir` ↔ `distDir`) —
 what works in the config file works on the CLI under the same name.
 

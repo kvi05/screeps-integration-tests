@@ -440,7 +440,11 @@ function installGlobalGuards() {
         /** @type {WorkerMessage} */
         const message = {
             status,
-            error: formatted ? `${formatted}\n\n${e.stack || ''}` : e.stack || String(e),
+            error: formatted
+                ? e.code === 'SERVER_BUILD_INCOMPLETE'
+                    ? formatted
+                    : `${formatted}\n\n${e.stack || ''}`
+                : e.stack || String(e),
             // Worlds may have run (or been created) before the failure —
             // the totals tell how far the scenario got.
             ...buildWorldTotals(null),

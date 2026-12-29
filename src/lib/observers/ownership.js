@@ -8,7 +8,7 @@
  * object took damage/attacked", we need to link the object's `_id` to its `user` —
  * this is done by snapshotting `rooms.objects` each tick.
  *
- * Snapshot is taken BEFORE `server.tick()` (see world.js), so as not to lose
+ * Snapshot is taken BEFORE `server.tick()` (see worldTick.js), so as not to lose
  * the owner for objects destroyed during this same tick.
  */
 

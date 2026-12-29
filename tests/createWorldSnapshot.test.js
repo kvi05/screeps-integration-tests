@@ -213,18 +213,12 @@ describe('createWorld with snapshot — spec building', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('createWorld with snapshot — restoreState integration', () => {
-    it('stores _snapshotData on opts for later restore', async () => {
-        const snap = makeSnapshot();
-        try {
-            await createWorld({ snapshot: snap });
-        } catch {
-            // Expected — server blocked
-        }
-        // The test verifies that snapshot processing didn't throw during validation
-        // and reached the point where _snapshotData would be stored.
-        // (We can't inspect internal opts after createWorld returns/throws,
-        // but the fact that it passed validation and reached the server mock
-        // confirms the flow works.)
+    it('resolves rooms before prepareServer without writing private state into caller options', async () => {
+        const { prepareServer } = require('../src/lib/runtime/runtime');
+        const opts = { snapshot: makeSnapshot() };
+        await expect(createWorld(opts)).rejects.toThrow('server blocked');
+        expect(prepareServer).toHaveBeenLastCalledWith(expect.objectContaining({ rooms: ['W1N1', 'W1N2'] }));
+        expect(opts).not.toHaveProperty('_snapshotData');
     });
 
     it('snapshot with meta.scenario path preserves scenario info', async () => {

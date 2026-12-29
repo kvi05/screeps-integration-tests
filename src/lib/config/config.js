@@ -79,7 +79,7 @@ const DEFAULTS = {
 
 const CLI_SCHEMA = {
     title: 'screeps-integration-tests',
-    usage: 'screeps-integration-tests [options]   # or: npx sit [options]',
+    usage: 'screeps-integration-tests [options]   # or: npx sit [options]\n  npx sit demo [--viewer]   Run the bundled smoke test and bot',
     options: {
         config: { type: 'string', group: 'General', description: 'Path to screeps-integration.config.js' },
         version: { type: 'bool', group: 'General', description: 'Print the framework version' },
@@ -271,10 +271,18 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
     // shared DEFAULTS reference (shallow spread would share it).
     const cfg = { ...DEFAULTS, viewerOptions: { ...DEFAULTS.viewerOptions } };
 
-    // 1. config file
+    // The demo must work even inside a project with an unrelated config or bot.
+    const demo = argv[0] === 'demo';
     let cliOptions;
     try {
-        ({ options: cliOptions } = parseArgs(CLI_SCHEMA, argv));
+        ({ options: cliOptions } = parseArgs(CLI_SCHEMA, demo ? argv.slice(1) : argv));
+        if (demo) {
+            for (const key of ['config', 'only', 'scenariosDir', 'distDir', 'build']) {
+                if (cliOptions[key] !== undefined) {
+                    throw new Error(`The bundled demo cannot be combined with --${key}.`);
+                }
+            }
+        }
     } catch (err) {
         if (err instanceof HelpRequested || err instanceof VersionRequested) {
             throw err;
@@ -285,7 +293,7 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
         });
     }
 
-    const configPath = cliOptions.config ? path.resolve(cwd, cliOptions.config) : findConfigFile(cwd);
+    const configPath = demo ? null : cliOptions.config ? path.resolve(cwd, cliOptions.config) : findConfigFile(cwd);
     const configDir = configPath ? path.dirname(configPath) : cwd;
 
     if (configPath) {
@@ -304,7 +312,15 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
     }
 
     // 2. env (backward compatibility with BOT_DIST_DIR)
-    if (process.env.BOT_DIST_DIR) {
+    if (demo) {
+        const examples = path.resolve(__dirname, '../../../examples');
+        cfg.distDir = path.join(examples, 'mock-bot', 'dist');
+        cfg.scenariosDir = path.join(examples, 'scenarios');
+        cfg.memoryFixturesDir = path.join(examples, 'fixtures');
+        cfg.cacheDir = './.cache/sit-demo';
+        cfg.only = 'smoke-empty';
+        cfg.jobs = 1;
+    } else if (process.env.BOT_DIST_DIR) {
         cfg.distDir = process.env.BOT_DIST_DIR;
     }
 

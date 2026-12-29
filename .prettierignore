@@ -6,3 +6,4 @@ logs
 profiles
 package-lock.json
 examples/mock-bot/dist
+src/tools/viewer/dist

@@ -5,13 +5,23 @@ environment, follow conventions, and submit changes.
 
 ## Development setup
 
-**Prerequisites:** Node.js ≥ 22.12, git.
+Use Node.js 24 LTS for development. Install Git and the
+[native server prerequisites](./docs/GETTING-STARTED.md#requirements).
 
 ```bash
 git clone https://github.com/kvi05/screeps-integration-tests.git
 cd screeps-integration-tests
-npm ci          # use ci, not install — we track package-lock.json
+npm run setup   # runs npm ci using the tracked package-lock.json
+node bin/screeps-integration-tests.js demo
 ```
+
+After changing the Viewer client, run `npm run viewer:build` and commit
+`src/tools/viewer/dist/` alongside the source. The npm package ships the
+generated files and the example bot, and excludes the Vite project.
+
+`npm run setup` works before dependencies are installed. It explains common
+Python and C++ detection failures and prints the npm log path when available.
+Run `npm ci` directly for the full installer output.
 
 **Engine snapshot after Node.js upgrades.** `@screeps/driver` ships a
 prebuilt V8 snapshot that only works with the exact V8 version it was built
@@ -97,9 +107,8 @@ Scripts are grouped by prefix — run `npm run help` for the annotated catalog.
 
 ### Module system
 
-- **CommonJS only.** Every file starts with `'use strict';`. No ESM
-  `import`/`export`.
-- `"type": "commonjs"` in `package.json`.
+- Use CommonJS and `'use strict';` in the framework, CLI and Node.js tools.
+- The Viewer client is a separate ES module package under `src/tools/viewer/client/`.
 
 ### Typedefs
 
@@ -263,7 +272,72 @@ See [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md#writing-a-scenario).
       description
 - [ ] New public exports follow the [trickle-down pattern](#sub-path-exports-trickle-down-pattern)
 - [ ] New code has test coverage (unit test or scenario)
+- [ ] Update affected guides, examples, [agent instructions](./AGENTS.md) and project skills alongside the code.
+- [ ] Record user-visible changes under `[Unreleased]` in `CHANGELOG.md`.
 - [ ] Breaking changes are described explicitly
+
+## Stable releases and Trusted Publishing
+
+Publishing a stable GitHub Release starts [publish.yml](./.github/workflows/publish.yml).
+This publishes to npm with the `latest` tag. Obtain release approval before
+publishing the GitHub Release. Drafts, prereleases and pull requests cannot
+publish. The manual workflow only verifies a tag.
+
+### One-time owner setup
+
+1. Make the workflow available on the default branch and in the commit to
+   release. In GitHub create the `npm` environment, restrict deployments to
+   release tags and configure reviewers as appropriate.
+2. In the npm settings for `screeps-integration-tests`, add a
+   [GitHub Actions trusted publisher](https://docs.npmjs.com/trusted-publishers/).
+   Use owner `kvi05`, repository `screeps-integration-tests`, filename
+   `publish.yml` and environment `npm`. Enable direct `npm publish`.
+   The workflow needs no npm token or permission to manage dist-tags.
+3. Keep the GitHub-hosted runner and Node 24. npm requires Node ≥22.14.0
+   and npm ≥11.5.1 for OIDC. Only the publish job requests `id-token: write`.
+   A successful dry run cannot confirm the trust binding.
+
+### Verify and publish
+
+1. Follow [release preparation](./.agents/skills/sit-release/SKILL.md).
+   Tag the reviewed commit with `vMAJOR.MINOR.PATCH`. Check the latest
+   push or manually dispatched [CI](./.github/workflows/ci.yml) for that
+   exact commit. If needed, run CI on the tag with
+   `gh workflow run ci.yml --ref vVERSION` and wait for success.
+2. To check a tag before publishing, run
+   `gh workflow run publish.yml --ref main -f tag=vVERSION`. The workflow
+   resolves the tag to a commit and checks CI, both manifests and the dated
+   changelog section. It packs the committed files once, verifies SHA-512,
+   installs the archive in an empty project and checks the Viewer, CLI version
+   and bundled demo. For an unpublished version it also runs
+   `npm publish --dry-run` against that archive.
+3. Once authorized, publish the stable GitHub Release for that tag. This starts
+   a new run with its own verification. Review its SHA and integrity in the
+   run summary. The publish job downloads that run's verified archive, checks
+   the release, tag, CI, checksum and registry again, then publishes those bytes.
+4. On the first authorized release confirm OIDC in the publish log and compare
+   `npm view screeps-integration-tests@VERSION dist.integrity` with
+   `integrity.txt` in the workflow artifact. Verify
+   `npm view screeps-integration-tests dist-tags.latest` equals `VERSION`.
+   Use `--registry=https://registry.npmjs.org/` for both commands.
+
+### Recover a partial release
+
+Check the GitHub Release, tag SHA and npm metadata before retrying. If npm
+already has identical bytes, the release run checks `latest` and skips
+publication. A digest mismatch fails either type of run. A manual verification
+can check an older npm version after `latest` advances. If `latest` disagrees
+with the intended release, review the dist-tag with the package owner.
+Never move a public Git tag or overwrite a version.
+If npm lacks the version, fix the failing check or trust binding, then rerun
+the failed job in the original release run while its artifact is available.
+If the artifact expired, repeat verification and compare the new digest with
+the recorded digest before approval.
+
+Older releases such as `v3.1.0` predate this workflow. Manual verification
+can inspect an old tag from the default branch. It cannot retroactively
+trigger a publication. Use a separately authorized recovery for that exact
+tag or prepare a new release containing the workflow.
 
 ## License
 

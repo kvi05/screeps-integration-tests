@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Observers'
+    short_description: 'Collect per-tick observations and metric samples'
+    default_prompt: 'Use $sit-observers to trace missing bot metric samples across ticks.'

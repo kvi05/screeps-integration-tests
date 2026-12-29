@@ -108,6 +108,22 @@ afterEach(() => {
 // ─── ensureEngineSnapshotCompat ───────────────────────────────────────────────
 
 describe('ensureEngineSnapshotCompat', () => {
+    test('explains an incomplete server installation instead of exposing a missing lock directory', () => {
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sit-unbuilt-'));
+        expect(() => ensureEngineSnapshotCompat({ driverDir: tmpDir })).toThrow(
+            expect.objectContaining({ code: 'SERVER_BUILD_INCOMPLETE', how: expect.stringContaining('Python 3') }),
+        );
+    });
+
+    test('distinguishes missing native bindings from a snapshot generator bug', () => {
+        const { dir } = setupDriverDir();
+        tmpDir = dir;
+        fs.writeFileSync(path.join(dir, 'make-runtime-snapshot.js'), 'throw new Error("No native build was found");');
+        expect(() => ensureEngineSnapshotCompat({ driverDir: dir })).toThrow(
+            expect.objectContaining({ code: 'SERVER_BUILD_INCOMPLETE' }),
+        );
+    });
+
     test('regenerates the snapshot and writes a stamp when neither exists', () => {
         const { dir, buildDir } = setupDriverDir({ includeMakeScript: true });
         tmpDir = dir;

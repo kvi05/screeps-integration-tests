@@ -17,12 +17,8 @@
  */
 
 const { createWorld, spec } = require('../src');
-const {
-    buildCanonicalRoom,
-    resolveDistDir,
-    resolveCacheBase,
-    observeAllBots,
-} = require('../src/lib/orchestration/world');
+const { buildCanonicalRoom, resolveDistDir, resolveCacheBase } = require('../src/lib/orchestration/world');
+const { observeAllBots } = require('../src/lib/orchestration/worldTick');
 const { FixtureError } = require('../src/lib/errors');
 const { collectMemoryFixtureNames } = require('../src/lib/builders/memory');
 

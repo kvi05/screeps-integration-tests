@@ -13,6 +13,9 @@ and assertion APIs:
   constructing test situations by hand**: pause, inspect, rewind, save what
   you built.
 
+The parent process loads the Viewer server and Memory history only for `--viewer`.
+Batch runs and help output skip Viewer initialization.
+
 ## When to use which
 
 | Situation                                                 | Mode                 |
@@ -47,8 +50,9 @@ a scenario with assertions and let CI guard it.
 
 ## What batch mode adds over live
 
-- **Parallel workers** — `--jobs N` runs scenarios across cores; the viewer
-  executes them one at a time in the foreground.
+- **Parallel workers** — `--jobs N` runs scenarios across cores. The Scenario
+  Manager can also queue parallel batch runs. Starting an interactive run
+  stops other runs and clears the pending queue.
 - **CI-friendly exit codes** — green/red exit for pipelines; `--bail` stops
   on the first failure.
 - **Profiling** — `--profiling` callgrind output for CPU bottleneck analysis.

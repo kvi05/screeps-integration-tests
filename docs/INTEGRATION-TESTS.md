@@ -75,8 +75,8 @@ Seven layers:
 
 **Key separations within layers:**
 
-- **Builders:** `spec.js` — pure constructors, no DB knowledge. `materialize.js` — the only layer
-  that knows the mockup server DB schema and writes to it. Default userId resolution is an
+- **Builders:** `spec.js` provides pure constructors. `materialize.js` writes initial room objects
+  through the storage adapter. Default userId resolution is an
   orchestration concern (`orchestration/resolveDefaults.js`), not a spec concern.
 - **Observers:** stateless DB readers — `eventLog.js`, `metrics.js`, `predicate.js`, `ownership.js`.
   They only read and return data, never mutate state.
@@ -84,6 +84,50 @@ Seven layers:
   data → recorder (`metricsReport.js`) writes samples to `report.metrics` → the same module
   provides query, aggregation, and CSV export → `metricAssertions.js` for assertions →
   `metricRegression.js` for baseline comparison.
+
+### Dependency checks
+
+`npm test` includes [the architecture suite](../tests/architecture.test.js).
+Use this command to run the suite on its own.
+
+```bash
+npm test -- --runInBand tests/architecture.test.js
+```
+
+The check starts at every `.js` file in `src/lib/` and follows local CommonJS
+dependencies through shared helpers. It reports cycles and paths into `bin/`,
+`src/tools/`, `src/public/` or the root facade `src/index.js`. Each arrow starts
+at the importing file, line and column. Adapters can import the library.
+The seven layers have no fixed ordering relative to one another.
+
+The suite parses source without running it or starting a server. It follows direct
+`require()` calls anywhere in the file, including inside functions, with a string
+literal or a template without substitutions. It resolves relative paths, directory
+indexes and package self-references through `package.json` exports. A missing
+local target fails the check. Comments, JSDoc, example strings and locally
+shadowed `require` functions create no edges.
+
+The graph covers JavaScript sources in `src/` and `bin/`, excluding the Vite client,
+build output, caches and dependencies. Review computed paths, aliases of `require`
+and other loaders manually. For example, the check cannot infer the file loaded by
+`require(filePath)` in the fixture registry.
+
+### Tool and storage interfaces
+
+`src/runScenario.js` installs a worker-scoped `TickInterceptor` through
+`orchestration/tickHooks.js`. An explicit `opts.tickInterceptor` takes precedence.
+The world invokes the hooks for tick control and observation. The Viewer adapter
+handles IPC, REST and SSE outside the tick loop. See [run modes](./RUN-MODES.md).
+
+Only `--viewer` loads `src/tools/viewer/runViewerMode.js`. The CLI supplies discovery,
+worker launch and process-tree termination. Each session binds `workerMessages.js`
+to its own HTTP server, snapshot directory and Memory history. `scenarioRunner.js`
+owns the queue, frame delivery and filtering of late results from stopped jobs.
+
+`runtime/storageAdapter.js` exposes the mock server's storage and world operations.
+For snapshot launches, `orchestration/readSnapshot.js` reads and checks the input
+for both `createWorld` and the public snapshot helper. After initial setup,
+`restoreState.js` restores the saved state and remaps bot ownership.
 
 ### Constants
 
@@ -95,17 +139,20 @@ the mockup server's global environment.
 ## 2. Scenario lifecycle
 
 ```
-1. createWorld(opts)
+1. createWorld(opts) → initializeWorld
    ├─ prepareServer()            ← ScreepsServer + rooms + terrain
    ├─ addBots()                  ← users + code + memory + console
    ├─ buildCanonicalRoom()       ← spec + fixture + overrides
    ├─ materializeRoom per room   ← controller / sources / structures / creeps / hostiles
    ├─ server.start()
    ├─ setBotMemory per bot       ← memory fixture (per username)
-   └─ install console handlers   ← per bot
+   ├─ install console handlers   ← per bot
+   ├─ restore snapshot if supplied, remapping owners
+   └─ bind world methods and register the report
 
 2. world.run() / world.tick(n)
    ├─ for each tick:
+   │   ├─ beforeTick hook and pre-tick ownership snapshot
    │   ├─ server.tick()
    │   ├─ for each room:
    │   │   ├─ readEventLog → accumulate → report.events
@@ -117,7 +164,8 @@ the mockup server's global environment.
    │   │   └─ collectBotMetrics → sampleBotMetrics → report.metrics.bots
    │   ├─ events (declarative spawns)
    │   ├─ onTick callback
-   │   ├─ predicate check → shouldStop?
+   │   ├─ afterTick hook
+   │   ├─ predicate check and report finalisation → shouldStop?
    │   └─ break if shouldStop
 
 3. finalize()
@@ -130,7 +178,20 @@ the mockup server's global environment.
 5. world.dispose()               ← mandatory in finally
 ```
 
+`initializeWorld.js` owns the server until the world factory returns. It unwinds
+helpers, console listeners and the runtime in reverse order on failure. After
+`server.start()` the active engine watch wraps runtime disposal. A cleanup
+error is logged separately. Only successful worlds enter `worldReports.js`.
+Their `dispose()` releases resources and freezes the tick count even if cleanup fails.
+
 ### Tick semantics
+
+Both loops call the same step from `worldTick.js`. It returns true to stop
+the current loop. A stop in `beforeTick` skips advancement and observation.
+Otherwise the step records owners before the engine runs, increments
+`ticksRun` after success and uses the original tick for events, samples and
+hooks. `run()` handles delays, profile export and finalization on exit.
+Manual `tick(n)` checks the hard limit on entry and skips throttling.
 
 Ticks are numbered from 0. The bot executes every tick, starting from the first.
 Metrics, `eventLog` and `predicate` are collected every tick (or with
@@ -304,6 +365,7 @@ screeps-integration-tests/
 │   │   ├── metric-assertions.js       #   screeps-integration-tests/metric-assertions
 │   │   ├── metrics.js                 #   screeps-integration-tests/metrics (MetricsReport + MetricsRegression)
 │   │   ├── room-fixtures.js           #   screeps-integration-tests/room-fixtures
+│   │   ├── snapshot.js                #   screeps-integration-tests/snapshot
 │   │   └── worldHelpers.js            #   screeps-integration-tests/world-helpers
 │   ├── runScenario.js                 # Worker entry (fork target)
 │   ├── constants/
@@ -323,10 +385,16 @@ screeps-integration-tests/
 │   │   │   ├── profile.js             # saveCallgrind + exportProfiles
 │   │   │   └── storageAdapter.js      # DB facade over screeps-server-mockup
 │   │   ├── orchestration/
+│   │   │   ├── initializeWorld.js     # startup and rollback
+│   │   │   ├── worldTick.js           # shared step and observation order
 │   │   │   ├── world.js               # createWorld — orchestration lifecycle
 │   │   │   ├── worldHelpers.js        # Imperative helpers (find, structures, controller, creeps, bots)
 │   │   │   ├── events.js              # Event registry (createEventRegistry, dispatchEvents)
 │   │   │   ├── finalize.js            # Report finalisation (finalizeReport)
+│   │   │   ├── tickHooks.js           # Worker-scoped tick interceptor
+│   │   │   ├── worldReports.js        # Per-scenario totals
+│   │   │   ├── readSnapshot.js        # Snapshot input
+│   │   │   ├── restoreState.js        # Restore world and ownership
 │   │   │   └── resolveDefaults.js     # Pure helpers for default userId/bot resolution
 │   │   ├── assertions/
 │   │   │   ├── assertions.js          # Bot behaviour assertions
@@ -346,6 +414,7 @@ screeps-integration-tests/
 │   │       ├── ownership.js           # Owner snapshotting
 │   │       └── predicate.js           # Stop condition (checkStopCondition)
 │   └── tools/                         # CLI tools
+│       ├── viewer/                    # Scenario runner, server, client and built UI
 │       ├── capture-fixture.js
 │       └── clean-cache.js
 ├── tests/                             # Unit tests of the framework (Jest)

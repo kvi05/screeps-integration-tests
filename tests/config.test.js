@@ -36,6 +36,28 @@ describe('config resolveConfig', () => {
         return filePath;
     }
 
+    describe('bundled demo', () => {
+        it('runs without a project bot and never loads the local config', () => {
+            createConfigFile('throw new Error("project config loaded");');
+            process.env.BOT_DIST_DIR = 'project-bot';
+            const { resolveConfig } = require('../src/lib/config/config');
+            const { config, configPath } = resolveConfig(['demo', '--viewer'], tmpDir);
+            expect(configPath).toBeNull();
+            expect(config.viewer).toBe(true);
+            expect(config.only).toBe('smoke-empty');
+            expect(config.cacheDir).toBe(path.join(tmpDir, '.cache', 'sit-demo'));
+            expect(fs.existsSync(path.join(config.distDir, 'main.js'))).toBe(true);
+            expect(fs.existsSync(path.join(config.scenariosDir, 'smoke-empty.scenario.js'))).toBe(true);
+        });
+
+        it.each(['--config', '--distDir', '--scenariosDir', '--only'])('rejects %s overrides', (flag) => {
+            const { resolveConfig } = require('../src/lib/config/config');
+            expect(() => resolveConfig(['demo', flag, 'custom'], tmpDir)).toThrow(
+                expect.objectContaining({ code: 'CLI_PARSE_ERROR', why: expect.stringContaining(flag) }),
+            );
+        });
+    });
+
     describe('resolveConfig --version', () => {
         it('throws VersionRequested when --version is present', () => {
             const { resolveConfig } = require('../src/lib/config/config');

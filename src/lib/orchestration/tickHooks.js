@@ -47,7 +47,7 @@ function setTickInterceptor(interceptor) {
 }
 
 /**
- * Get the current tick interceptor. Called by `world.js` in `doTick()`.
+ * Get the current tick interceptor. Called by `world.js` for each tick and delay.
  * @returns {TickInterceptor|null}
  */
 function getTickInterceptor() {

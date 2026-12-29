@@ -36,8 +36,9 @@ documents reference this one; duplication is kept to a minimum.
 | `screeps-integration-tests/events`            | `{ EVENT_ATTACK, EVENT_OBJECT_DESTROYED, … }` |
 | `screeps-integration-tests/errors`            | `{ FrameworkError, … }`                       |
 | `screeps-integration-tests/constants`         | `{ STRUCTURE_SPAWN, WORK, … }`                |
+| `screeps-integration-tests/snapshot`          | `{ readSnapshot, restoreState }`              |
 
-Полный список — в `package.json` → `"exports"`.
+See `package.json` for the full list of exports.
 
 ## 1. Main entry point: createWorld
 
@@ -90,7 +91,9 @@ const world = await createWorld({
 
 | Option            | Type                             | Purpose                                                                                   |
 | ----------------- | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `rooms`           | `RoomSpecInput[]`                | Required, at least 1 room. Each room can have optional `terrain` field.                   |
+| `rooms`           | `RoomSpecInput[]`                | At least one room, explicit or derived from a snapshot.                                   |
+| `snapshot`        | `string \| Object`               | Saved world file or object. See [Restoring a world](#restoring-a-world).                  |
+| `snapshotsDir`    | `string`                         | Base for relative snapshot paths. Defaults to `SIT_SNAPSHOTS_DIR` or `./snapshots`.       |
 | `bots`            | `BotInput[]`                     | Bots: `[{ username, rooms, x?, y?, modules?, logLevel?, profiling? }]`                    |
 | `memory`          | `MemoryInput \| MemoryByBot`     | Initial Memory: string (fixture) or per-bot map                                           |
 | `memoryOverrides` | `Object \| MemoryByBot`          | Deep-merge patches on top of `memory`; without base become initial memory                 |
@@ -102,6 +105,22 @@ const world = await createWorld({
 | `until`           | `UntilOpts`                      | Hard stop condition                                                                       |
 | `onTick`          | `(world, tick) => Promise<void>` | Callback on each tick, called after bot-tick and before predicate                         |
 | `events`          | `EventSpec[]`                    | Declarative events by tick                                                                |
+
+### Restoring a world
+
+Pass a [Viewer snapshot](./VIEWER.md#timeline-replay-snapshots) to `createWorld({ snapshot: 'state.json' })`.
+The framework uses the saved room and bot metadata unless you supply overrides.
+It restores the world after initialization and resumes at `snapshot.env.gameTime`.
+Dispose of the world in a `finally` block as usual.
+
+The `screeps-integration-tests/snapshot` entry point also exposes two helpers.
+
+- `readSnapshot(input)` accepts a parsed object or reads a JSON file synchronously.
+  Relative file paths here start at the working directory. It checks for
+  `db['rooms.objects']` and `env.gameTime`. Launching a world also needs the saved metadata.
+- `await restoreState(adapter, bots, snapshot, extras?)` overwrites the running
+  server's state in place and returns `{ tick, rooms, bots }` with the restored
+  tick and counts. Use `createWorld` for a fresh server with bot ID remapping.
 
 ### Terrain
 

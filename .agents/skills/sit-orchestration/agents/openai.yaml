@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Orchestration'
+    short_description: 'Trace world setup, ticks, restore and disposal'
+    default_prompt: 'Use $sit-orchestration to check tick order and stop behavior after a snapshot restore.'

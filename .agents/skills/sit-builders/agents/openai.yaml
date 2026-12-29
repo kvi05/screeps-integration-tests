@@ -1,0 +1,4 @@
+interface:
+    display_name: 'SIT Builders'
+    short_description: 'Build room specs, fixtures and initial bot Memory'
+    default_prompt: 'Use $sit-builders to add a fixture override and verify its materialized state.'
