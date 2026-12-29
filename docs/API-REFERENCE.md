@@ -97,6 +97,7 @@ const world = await createWorld({
 | `bots`            | `BotInput[]`                     | Bots: `[{ username, rooms, x?, y?, modules?, logLevel?, profiling? }]`                    |
 | `memory`          | `MemoryInput \| MemoryByBot`     | Initial Memory: string (fixture) or per-bot map                                           |
 | `memoryOverrides` | `Object \| MemoryByBot`          | Deep-merge patches on top of `memory`; without base become initial memory                 |
+| `optimizations`   | `Partial<Optimizations>`         | Independent boolean switches; see [configuration](./CONFIG.md#optimization-switches).     |
 | `ticks`           | `number=100`                     | Soft limit: only affects `world.run()`                                                    |
 | `profiling`       | `boolean=false`                  | Enable callgrind profiling, see [Profiler](https://github.com/screepers/screeps-profiler) |
 | `logLevel`        | `'all' \| 'error' \| 'warn'`     | Threshold for `report.logs` (default `'all'`)                                             |
@@ -105,6 +106,12 @@ const world = await createWorld({
 | `until`           | `UntilOpts`                      | Hard stop condition                                                                       |
 | `onTick`          | `(world, tick) => Promise<void>` | Callback on each tick, called after bot-tick and before predicate                         |
 | `events`          | `EventSpec[]`                    | Declarative events by tick                                                                |
+
+Optimization options may be supplied directly, for example
+`createWorld({ rooms, optimizations: { batchEventLogs: true, engineInProcess: false } })`.
+Explicit values override environment settings per key. Unspecified values
+inherit the worker settings or resolve from the environment for direct calls.
+The [configuration table](./CONFIG.md#optimization-switches) lists all keys.
 
 ### Restoring a world
 

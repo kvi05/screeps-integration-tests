@@ -1,6 +1,7 @@
 'use strict';
 
 const { once } = require('events');
+const { resolveOptimizations, withRunOptimizations } = require('./lib/config/optimizations');
 const { setTickInterceptor, clearTickInterceptor } = require('./lib/orchestration/tickHooks');
 const { collectTotalWorldTicks, collectWorldCount, clearWorldReports } = require('./lib/orchestration/worldReports');
 
@@ -333,14 +334,14 @@ function installGlobalGuards() {
     try {
         const [msg] = await once(process, 'message');
 
+        const opts = { ...msg.opts, optimizations: resolveOptimizations(msg.opts?.optimizations) };
+
         // Load user room fixtures BEFORE requiring the scenario,
         // so they are available through the public API.
         if (msg.roomFixturesDir) {
             const { loadRoomFixturesFromDir } = require('./lib/fixtures/roomFixture');
             loadRoomFixturesFromDir(msg.roomFixturesDir);
         }
-
-        const opts = msg.opts || {};
 
         // Snapshot meta wins over the file path — the viewer shows the
         // scenario the snapshot was captured from.
@@ -362,6 +363,7 @@ function installGlobalGuards() {
                 speed: viewerOpts.speed,
                 keyframeInterval: viewerOpts.keyframeInterval,
                 replayBuffer: viewerOpts.replayBuffer,
+                optimizations: opts.optimizations,
                 preDisposed: earlyDispose,
             });
             activeInterceptor = opts.tickInterceptor;
@@ -391,12 +393,14 @@ function installGlobalGuards() {
             const { createWorld } = require('./lib/orchestration/world');
 
             const snapshot = opts.restoreSnapshot;
-            const world = await createWorld({
-                snapshot,
-                viewer: true,
-                viewerOptions: opts.viewerOptions,
-                // tickInterceptor already set above via opts + setTickInterceptor
-            });
+            const world = await withRunOptimizations(opts.optimizations, () =>
+                createWorld({
+                    snapshot,
+                    viewer: true,
+                    viewerOptions: opts.viewerOptions,
+                    // tickInterceptor already set above via opts + setTickInterceptor
+                }),
+            );
 
             // createWorld has:
             //   1. Built room/bot specs from snapshot.meta
@@ -405,11 +409,17 @@ function installGlobalGuards() {
             //   4. Set report.ticksRun = snapshot.env.gameTime
             // Now world.run() starts ticking from the snapshot tick.
 
-            result = await world.run();
+            try {
+                result = await world.run();
+            } finally {
+                await world.dispose();
+            }
         } else {
             // ── Normal scenario mode ──────────────────────────────────
-            const scenario = require(msg.scenarioPath);
-            result = await scenario.run(opts);
+            result = await withRunOptimizations(opts.optimizations, () => {
+                const scenario = require(msg.scenarioPath);
+                return scenario.run(opts);
+            });
         }
 
         // ── Send scenario result (common for both paths) ──────────────

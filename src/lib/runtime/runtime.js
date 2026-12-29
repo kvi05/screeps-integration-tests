@@ -14,6 +14,8 @@ const { createDispose } = require('./cleanup');
 const { computeAdjacentBorders } = require('./roomUtils');
 const { getTerrainMatrixClass } = require('./terrain');
 const { ensureEngineSnapshotCompat } = require('./engineSnapshot');
+const { bindEngineOptimizationEnvironment } = require('./engineOptimizationEnvironment');
+const { resolveRuntimeOptimizations } = require('../config/optimizations');
 const { FrameworkError } = require('../errors');
 
 /**
@@ -67,6 +69,7 @@ async function prepareServer(opts) {
     if (!opts.rooms || opts.rooms.length === 0) {
         throw new Error('prepareServer: opts.rooms is required and must be a non-empty array');
     }
+    const optimizations = resolveRuntimeOptimizations(opts.optimizations);
 
     // Safety net for direct createWorld/createRuntime usage outside the CLI:
     // regenerate the @screeps/driver engine snapshot when the installed blob
@@ -111,6 +114,7 @@ async function prepareServer(opts) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const port = opts.port ?? (await getFreePort());
         const candidate = new ScreepsServer({ path: cacheDir, port });
+        bindEngineOptimizationEnvironment(candidate, optimizations);
         const candidateWatch = attachEngineWatch(candidate);
         try {
             await candidate.world.reset();
@@ -146,7 +150,7 @@ async function prepareServer(opts) {
         await prepareRoom(adapter, roomName, adjacencyMap[roomName]);
     }
 
-    return { server, adapter, dispose: createDispose(server, adapter, cacheDir), engineWatch };
+    return { server, adapter, dispose: createDispose(server, adapter, cacheDir), engineWatch, optimizations };
 }
 
 /**
@@ -263,6 +267,7 @@ async function createRuntime(opts) {
         rooms: opts.rooms,
         cacheDir: opts.cacheDir,
         port: opts.port,
+        optimizations: opts.optimizations,
     });
 
     try {

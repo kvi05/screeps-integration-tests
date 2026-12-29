@@ -11,10 +11,10 @@ const nsToMs = (value) => Number(value) / 1e6;
  * Creates the actual Viewer interceptor inside the dedicated benchmark worker.
  * Frame messages are tagged with monotonic nanoseconds at the send boundary.
  *
- * @param {{frameworkRoot:string}} options
+ * @param {{frameworkRoot:string, optimizations?:import('../../src/lib/types').Optimizations}} options
  * @returns {import('../../src/lib/types').TickInterceptor}
  */
-function createBenchmarkInterceptor({ frameworkRoot } = {}) {
+function createBenchmarkInterceptor({ frameworkRoot, optimizations } = {}) {
     if (!frameworkRoot) throw new TypeError('frameworkRoot is required');
     const liveControlPath = path.join(frameworkRoot, 'src/tools/viewer/liveControl.js');
     const { createViewerInterceptor } = require(liveControlPath);
@@ -22,6 +22,7 @@ function createBenchmarkInterceptor({ frameworkRoot } = {}) {
         scenarioPath: 'benchmark',
         paused: false,
         speed: 1000000,
+        optimizations,
     });
     const actualAfterTick = interceptor.afterTick;
     return {
@@ -49,7 +50,7 @@ function createBenchmarkInterceptor({ frameworkRoot } = {}) {
 /**
  * Starts a loopback Viewer SSE server and local client for one benchmark.
  *
- * @param {{frameworkRoot:string, warmup:number, ticks:number, cacheDir?:string, firstTick?:number, replayBuffer?:number, signal?:AbortSignal, connectTimeoutMs?:number}} options
+ * @param {{frameworkRoot:string, warmup:number, ticks:number, cacheDir?:string, firstTick?:number, replayBuffer?:number, signal?:AbortSignal, connectTimeoutMs?:number, optimizations?:import('../../src/lib/types').Optimizations}} options
  */
 async function createViewerBenchmark({
     frameworkRoot,
@@ -60,6 +61,7 @@ async function createViewerBenchmark({
     replayBuffer = 3000,
     signal,
     connectTimeoutMs = 5000,
+    optimizations,
 } = {}) {
     if (!frameworkRoot) throw new TypeError('frameworkRoot is required');
     if (!Number.isInteger(warmup) || warmup < 0 || !Number.isInteger(ticks) || ticks < 1) {
@@ -72,7 +74,7 @@ async function createViewerBenchmark({
     const { createMemoryHistory } = require(path.join(frameworkRoot, 'src/tools/viewer/memoryHistory.js'));
     const { createWorkerMessageHandler } = require(path.join(frameworkRoot, 'src/tools/viewer/workerMessages.js'));
     const memoryHistory = createMemoryHistory({ maxTicks: replayBuffer });
-    const ui = await createUiServer({ port: 0, snapshotsDir: cacheDir, memoryHistory });
+    const ui = await createUiServer({ port: 0, snapshotsDir: cacheDir, memoryHistory, optimizations });
     const routeIpcMessage = createWorkerMessageHandler({ uiServer: ui, memoryHistory, snapshotsDir: cacheDir });
     const expected = 1 + warmup + ticks;
     const ipcNs = new Map();

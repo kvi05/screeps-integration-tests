@@ -19,6 +19,8 @@ for a single run. See the [Viewer guide](../../../docs/VIEWER.md) for HMR.
 - In `workerMessages.js` bind status, Memory and snapshot messages to the session.
   Keep frame delivery and stale result suppression in `scenarioRunner.js`.
   Exercise both with `tests/viewerMessages.test.js` and `tests/viewerMode.test.js`.
+- Pass resolved optimization requests to the HTTP server and to each worker.
+  Keep the frame capture and SSE serialization switches independent.
 - For updates, compare the emitted IPC payload, SSE event, client listener
   and state transition in `client/src/App.jsx`. Update `src/lib/types.js`
   and `client/src/api/types.js` together for shared frame changes. Test initial

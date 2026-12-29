@@ -25,6 +25,7 @@ let treeKill;
 const { once } = require('events');
 
 const { resolveConfig, printHelpAndExit, printVersionAndExit } = require('../src/lib/config/config');
+const { optimizationEnvironment, isOptimizationEnvironmentVariable } = require('../src/lib/config/optimizations');
 const { saveCallgrind } = require('../src/lib/runtime/profile');
 const { pruneCache } = require('../src/lib/runtime/cleanup');
 const { ensureEngineSnapshotCompat } = require('../src/lib/runtime/engineSnapshot');
@@ -220,10 +221,19 @@ async function runScenarioInWorker(scenarioPath, opts, timeout, roomFixturesDir,
     // SIT_SNAPSHOTS_DIR is read directly by lib/orchestration/world.js
     // (resolveSnapshotsDir). Passing it via env guarantees the value reaches
     // createWorld even when a scenario does not spread opts into it.
+    const env = { ...process.env };
+    if (opts?.optimizations) {
+        // Windows sorts duplicate environment keys case-insensitively at spawn.
+        // Remove inherited spellings so only the resolved value reaches the worker.
+        for (const name of Object.keys(env)) {
+            if (isOptimizationEnvironmentVariable(name)) delete env[name];
+        }
+        Object.assign(env, optimizationEnvironment(opts.optimizations));
+    }
     const child = fork(RUNNER_SCRIPT, [], {
         silent: true,
         env: {
-            ...process.env,
+            ...env,
             ...(opts && opts.snapshotsDir ? { SIT_SNAPSHOTS_DIR: opts.snapshotsDir } : {}),
         },
     });
@@ -457,7 +467,7 @@ async function main() {
     process.env.SIT_MEMORY_FIXTURES_DIR = config.memoryFixturesDir;
     process.env.SIT_CACHE_DIR = config.cacheDir;
     for (const [key, value] of Object.entries(config.env || {})) {
-        process.env[key] = String(value);
+        if (!isOptimizationEnvironmentVariable(key)) process.env[key] = String(value);
     }
 
     // require preload-модулей (глобальный сетап).
@@ -562,7 +572,12 @@ async function main() {
 
             const result = await runScenarioInWorker(
                 scenarioPath,
-                { profiling: config.profiling, viewer: config.viewer, snapshotsDir: config.snapshotsDir },
+                {
+                    profiling: config.profiling,
+                    viewer: config.viewer,
+                    snapshotsDir: config.snapshotsDir,
+                    optimizations: config.optimizations,
+                },
                 config.timeout,
                 config.roomFixturesDir,
                 null, // no IPC routing in batch mode

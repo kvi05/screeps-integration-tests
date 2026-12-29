@@ -37,6 +37,9 @@ and distinguish caller options, per-world state and worker-wide state.
    `finally`. Keep metrics, errors and final Memory per world. Only aggregate
    counters through [worldReports.js](../../../src/lib/orchestration/worldReports.js).
 
+World options inherit resolved run optimization settings per key. Preserve
+explicit world overrides when scenarios rebuild their options.
+
 ## Verify observable results
 
 Run `npm test -- --runInBand tests/world.test.js tests/tickHooks.test.js tests/finalize.test.js tests/worldReports.test.js`.

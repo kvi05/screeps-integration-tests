@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { fork } = require('child_process');
+const { LEGACY_OPTIMIZATIONS, OPTIMIZATION_ENV } = require('../src/lib/config/optimizations');
 
 const RUNNER = path.join(__dirname, '..', 'src', 'runScenario.js');
 
@@ -241,6 +242,64 @@ afterAll(() => {
         if (entry.startsWith('sit-worker-test-')) {
             fs.rmSync(path.join(tmp, entry), { recursive: true, force: true });
         }
+    }
+});
+
+test('headless and Viewer worlds inherit launch flags without forwarding scenario opts', async () => {
+    const snapshotCheck = require.resolve('../src/lib/runtime/engineSnapshot');
+    const mockup = require.resolve('@cool-andre/screeps-server-mockup');
+    const api = require.resolve('../src/index');
+    const scenario = writeScenario(`
+        const path = require('node:path');
+        require(${JSON.stringify(snapshotCheck)}).ensureEngineSnapshotCompat();
+        const { ScreepsServer } = require(${JSON.stringify(mockup)});
+        const startProcess = ScreepsServer.prototype.startProcess;
+        const roles = {};
+        ScreepsServer.prototype.startProcess = function (name, entry, env) {
+            roles[name] = Object.fromEntries(
+                Object.entries(env).filter(([key]) => key.startsWith('SIT_OPT_'))
+            );
+            return startProcess.call(this, name, entry, env);
+        };
+        const { createWorld } = require(${JSON.stringify(api)});
+        module.exports.run = async (opts) => {
+            const world = await createWorld({
+                rooms: [{name: 'W0N1'}],
+                cacheDir: path.join(__dirname, 'cache'),
+                ticks: 1
+            });
+            try {
+                const { ticksRun } = await world.run();
+                return { ticksRun, roles, requested: opts.optimizations, pid: process.pid };
+            } finally {
+                await world.dispose();
+            }
+        };
+    `);
+    try {
+        const headless = { ...LEGACY_OPTIMIZATIONS, batchEventLogs: true, engineRpcV8: true };
+        const viewer = { ...LEGACY_OPTIMIZATIONS, viewerSharedObjectRead: true, engineInProcess: true };
+        const headlessRun = await runWorker(scenario, { optimizations: headless });
+        const viewerRun = await runWorker(scenario, { viewer: true, optimizations: viewer });
+
+        for (const [run, requested] of [
+            [headlessRun, headless],
+            [viewerRun, viewer],
+        ]) {
+            expect(run.error).toBeUndefined();
+            expect(run.status).toBe('pass');
+            expect(run.result.ticksRun).toBe(1);
+            expect(run.result.requested).toEqual(requested);
+            const env = Object.fromEntries(
+                Object.entries(OPTIMIZATION_ENV)
+                    .filter(([key]) => key.startsWith('engine'))
+                    .map(([key, name]) => [name, requested[key] ? '1' : '0']),
+            );
+            expect(run.result.roles).toEqual({ storage: env, engine_runner: env, engine_processor: env });
+        }
+        expect(headlessRun.result.pid).not.toBe(viewerRun.result.pid);
+    } finally {
+        fs.rmSync(path.dirname(scenario), { recursive: true, force: true });
     }
 });
 

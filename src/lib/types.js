@@ -297,6 +297,21 @@
  */
 
 /**
+ * Resolved optimization requests for a launch. Each flag is independent.
+ *
+ * @typedef {Object} Optimizations
+ * @property {boolean} batchEventLogs
+ * @property {boolean} batchRoomObservations
+ * @property {boolean} viewerSharedObjectRead
+ * @property {boolean} viewerSingleSseSerialization
+ * @property {boolean} engineCodeCache
+ * @property {boolean} engineRpcV8
+ * @property {boolean} engineInProcess
+ * @property {boolean} engineRoomGuard
+ * @property {boolean} engineResetActiveRooms
+ */
+
+/**
  * Options for `createWorld`.
  *
  * @typedef {Object} WorldOpts
@@ -309,6 +324,7 @@
  *
  * @property {number} [ticks=100]                                  — tick limit (unless `until.maxTicks` is set)
  * @property {boolean} [profiling=false]                           — enable profiling (screeps-profiler + callgrind)
+ * @property {Partial<Optimizations>} [optimizations]              — individual overrides for the current launch
  *
  * @property {string} [snapshotsDir]                              — base directory for relative snapshot paths.
  * @property {string|Object} [snapshot]                            — path to a snapshot JSON file, or a
@@ -820,6 +836,7 @@
  * @property {number} [ticks=100]                                 — tick limit (passed to createWorld for run-loop)
  * @property {string} [cacheDir]                                  — path to mockup cache
  * @property {number} [port]                                      — storage port (if unset — a free port is chosen)
+ * @property {Partial<Optimizations>} [optimizations]              — individual overrides for the current launch
  */
 
 /**
@@ -839,6 +856,7 @@
  * @property {string[]} rooms                          — room names (at least 1)
  * @property {string} [cacheDir]                       — path to mockup cache
  * @property {number} [port]                           — storage port (if unset — a free port is chosen)
+ * @property {Partial<Optimizations>} [optimizations]   — individual overrides for the current launch
  */
 
 /**
@@ -876,6 +894,7 @@
  * @property {StorageAdapter} adapter
  * @property {DisposeFn} dispose
  * @property {EngineWatch} engineWatch
+ * @property {Optimizations} optimizations — fully resolved launch requests
  */
 
 /**
@@ -907,6 +926,7 @@
  * @property {WorldReport} report
  * @property {Object<string,RoomStatus>} roomStatus
  * @property {MetricsOpts} metricsConfig
+ * @property {Optimizations} optimizations — fully resolved launch requests
  * @property {number} startTime
  * @property {RegisterEventFn} registerEvent
  * @property {ReturnType<typeof import('./orchestration/events').createEventRegistry>['dispatch']} dispatchEvents

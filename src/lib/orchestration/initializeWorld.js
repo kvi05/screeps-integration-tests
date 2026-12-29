@@ -245,6 +245,7 @@ async function initializeWorld(opts, bindWorld) {
     const prepared = await prepareServer({
         rooms: opts.rooms.map((r) => r.name),
         cacheDir: path.join(cacheBase, `w-${Date.now()}-${process.pid}-${randomUUID()}`),
+        optimizations: opts.optimizations,
     });
 
     const { server, adapter, engineWatch } = prepared;
@@ -363,6 +364,7 @@ async function initializeWorld(opts, bindWorld) {
             report,
             roomStatus,
             metricsConfig,
+            optimizations: prepared.optimizations,
             startTime,
             registerEvent,
             dispatchEvents,

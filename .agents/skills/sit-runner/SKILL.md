@@ -18,6 +18,9 @@ Follow one job through [the CLI](../../../bin/screeps-integration-tests.js),
   resolver and worker setup. Preserve the bundled demo's isolation from local
   project config and `BOT_DIST_DIR`. Keep [CONFIG.md](../../../docs/CONFIG.md)
   and `src/tools/help.js` current for their respective options and npm scripts.
+- Resolve optimization switches per key at launch. Check config, config env,
+  inherited env and explicit resolver overrides. Pass resolved values to both
+  Viewer and headless workers, preserving explicit world overrides.
 - Separate batch CLI execution from batch jobs launched by the Viewer. Trace
   each fork through message, error, timeout and exit. A typed `viewer:*` message
   may carry a status. Only an untyped `pass`, `fail` or `skip` result completes

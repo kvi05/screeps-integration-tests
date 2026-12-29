@@ -36,6 +36,7 @@ module.exports = {
   buildCommand: null, // executable shell command; runs only with --build
   require: [], // modules to require before scenarios
   env: {}, // env for worker processes
+  optimizations: { batchEventLogs: true }, // optional per-key overrides
   viewer: false, // always run in UI mode (--viewer flag)
   viewerPort: null, // fixed port for the viewer UI server; null = auto-pick a free port
   viewerOptions: {
@@ -100,14 +101,52 @@ npx screeps-integration-tests --build
 > If you already have a ready `dist/` directory, leave `buildCommand` as
 > `null` and run the framework without `--build`.
 
+## Optimization switches
+
+Each switch is independent. All default to `false`. Set boolean values in
+`optimizations`, or use the corresponding environment variable with the string
+`0` (off) or `1` (on). Other environment values are errors.
+
+| Config key                     | Environment variable                      |
+| ------------------------------ | ----------------------------------------- |
+| `batchEventLogs`               | `SIT_OPT_BATCH_EVENT_LOGS`                |
+| `batchRoomObservations`        | `SIT_OPT_BATCH_ROOM_OBSERVATIONS`         |
+| `viewerSharedObjectRead`       | `SIT_OPT_VIEWER_SHARED_OBJECT_READ`       |
+| `viewerSingleSseSerialization` | `SIT_OPT_VIEWER_SINGLE_SSE_SERIALIZATION` |
+| `engineCodeCache`              | `SIT_OPT_ENGINE_CODE_CACHE`               |
+| `engineRpcV8`                  | `SIT_OPT_ENGINE_RPC_V8`                   |
+| `engineInProcess`              | `SIT_OPT_ENGINE_IN_PROCESS`               |
+| `engineRoomGuard`              | `SIT_OPT_ENGINE_ROOM_GUARD`               |
+| `engineResetActiveRooms`       | `SIT_OPT_ENGINE_RESET_ACTIVE_ROOMS`       |
+
+For CLI launches, each key resolves from lowest to highest priority through
+the default, config `optimizations`, config `env` variables and inherited
+process environment. Internal programmatic resolver overrides have the highest
+priority. The same PowerShell setting applies to headless and Viewer launches.
+
+```powershell
+$env:SIT_OPT_BATCH_EVENT_LOGS = '1'
+npx sit
+npx sit --viewer
+```
+
+For direct library calls, pass `optimizations: { batchEventLogs: true }` to
+`createWorld`. Explicit options override environment settings per key. A world
+created within a worker inherits the run settings for any omitted keys. Both
+headless and Viewer launches use fresh workers.
+
+These switches record the requested settings. The stock implementation uses
+the existing execution paths while the corresponding optimizations are being
+implemented. Benchmark reports distinguish requested and effective settings.
+
 ## CLI flags
 
 `npx sit demo` runs the bundled bot and smoke scenario. It skips project config
 discovery and ignores `BOT_DIST_DIR`. Add `--viewer` for live mode. Omit
 `demo` to use your own config, scenario and bot.
 
-Flags use camelCase and mirror the config keys 1:1 (`--distDir` ↔ `distDir`) —
-what works in the config file works on the CLI under the same name.
+The flags below use camelCase. For example, `--distDir` sets the `distDir`
+config key.
 
 | Flag                        | Description                                                |
 | --------------------------- | ---------------------------------------------------------- |

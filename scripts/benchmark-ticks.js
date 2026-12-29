@@ -4,6 +4,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { parseArgs } = require('node:util');
+const { resolveOptimizations } = require('../src/lib/config/optimizations');
 const { IDS } = require('./benchmark/workloads');
 const { runSeries } = require('./benchmark/series');
 
@@ -48,9 +49,12 @@ const HELP = `Usage: node scripts/benchmark-ticks.js [options]
                        Select a profile other than baseline for this comparison.
   --output <file>      Write JSON to a new file (default: stdout)
   --help, -h           Show this help
+
+  Set SIT_OPT_* environment variables to 0 or 1 to request optimizations.
+  See docs/CONFIG.md for the available settings.
 `;
 
-function parseOptions(args) {
+function parseOptions(args, env = process.env) {
     const { values } = parseArgs({ args, options: FLAGS });
     if (values.help) return { help: true };
 
@@ -95,6 +99,7 @@ function parseOptions(args) {
         candidate: values.candidate ? path.resolve(values.candidate) : undefined,
         bundlePath: values.bundle ? path.resolve(values.bundle) : undefined,
         output: values.output ? path.resolve(values.output) : undefined,
+        optimizations: resolveOptimizations(undefined, env),
     };
 }
 

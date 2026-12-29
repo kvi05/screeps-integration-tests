@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Configure nine independent optimization switches through config, environment
+  variables or direct world options. The stock paths remain active until the
+  corresponding optimizations are implemented. See [configuration](./docs/CONFIG.md#optimization-switches).
+
 - The Viewer draws room-scoped `RoomVisual` commands on the live canvas and in buffered replay. [Viewer guide](./docs/VIEWER.md).
 
 - Development benchmarks for real Screeps ticks, SIT observations, Viewer

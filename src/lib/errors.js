@@ -86,6 +86,12 @@ const ERROR_CONTEXTS = {
             '  module.exports = () => ({ ... });',
         docs: 'docs/CONFIG.md',
     },
+    INVALID_OPTIMIZATION: {
+        title: 'Invalid optimization setting',
+        why: 'Optimization options are independent booleans. Their environment variables accept only 0 or 1.',
+        how: 'Use true or false in optimizations, or the string 0 or 1 in the environment.',
+        docs: 'docs/CONFIG.md',
+    },
     INVALID_VIEWER_PORT: {
         title: 'Invalid viewerPort value',
         why: 'viewerPort must be an integer between 1 and 65535, or null to pick a free port automatically. The configured value is passed to the UI server as-is and would otherwise fail with a cryptic listen error.',

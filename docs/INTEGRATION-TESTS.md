@@ -112,6 +112,23 @@ build output, caches and dependencies. Review computed paths, aliases of `requir
 and other loaders manually. For example, the check cannot infer the file loaded by
 `require(filePath)` in the fixture registry.
 
+### Optimization settings
+
+Config resolves independent boolean settings at launch and passes them through
+the CLI to headless and Viewer workers. Each world inherits run settings, with
+explicit world options taking precedence. Direct library callers can supply
+partial options. See [CONFIG.md](./CONFIG.md#optimization-switches) for names
+and precedence.
+
+The runtime adapter supplies the five engine settings to the mockup
+`startProcess` hook for each instance. Child environments are scoped to that
+launch, before engine modules load. Each CLI worker receives the resolved
+settings in its environment and its first IPC message. The runtime adapter
+receives the world's resolved options explicitly. The
+[engine patch integration](../tasks/0012_поставка_патчей_движка.md)
+owns applying those options to the main engine modules for direct library
+launches. Benchmark results distinguish requested and effective settings.
+
 ### Tool and storage interfaces
 
 `src/runScenario.js` installs a worker-scoped `TickInterceptor` through
@@ -209,7 +226,7 @@ Tick semantics for the profiler are described in §6.
 
 The runtime is split into three independent phases:
 
-- `prepareServer({ rooms, cacheDir })` — starts `ScreepsServer`, creates
+- `prepareServer({ rooms, cacheDir, optimizations })` — prepares `ScreepsServer`, creates
   rooms and terrain. **Does not create** controllers, bots or spawns. All room
   objects are created later via `materializeRoom`.
 - `addBots({ server, bots, distDir, profiling })` — custom implementation
@@ -218,7 +235,9 @@ The runtime is split into three independent phases:
 - `materializeRoom(server, canonical)` — creates all room objects from
   the canonical specification.
 
-`createRuntime` is a thin facade: prepareServer → addBots → start.
+`createRuntime` is a thin facade: prepareServer → addBots → start. Both accept
+partial `optimizations` options. The runtime adapter owns child environment
+scoping for engine settings.
 
 **Module decomposition:**
 

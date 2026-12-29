@@ -51,6 +51,7 @@ async function runViewerMode(config, { runScenario, findScenarios, killProcessTr
         port: config.viewerPort ?? undefined,
         scenariosDir: config.scenariosDir,
         snapshotsDir: config.snapshotsDir,
+        optimizations: config.optimizations,
         lastStart,
         memoryHistory,
         sendCommand: (cmd) => {
@@ -85,6 +86,7 @@ async function runViewerMode(config, { runScenario, findScenarios, killProcessTr
             profiling: config.profiling || false,
             snapshotsDir: config.snapshotsDir,
             viewerOptions: config.viewerOptions,
+            optimizations: config.optimizations,
             roomFixturesDir: config.roomFixturesDir,
             scenariosDir: config.scenariosDir,
             replayBufferTicks,

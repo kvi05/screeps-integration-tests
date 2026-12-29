@@ -12,6 +12,7 @@
  */
 
 const { prepareServer } = require('../src/lib/runtime/runtime');
+const { LEGACY_OPTIMIZATIONS, optimizationEnvironment } = require('../src/lib/config/optimizations');
 
 jest.mock('@cool-andre/screeps-server-mockup', () => ({
     ScreepsServer: jest.fn(),
@@ -63,6 +64,7 @@ function fakeServers(outcomesByAttempt) {
         return {
             world: { reset },
             stop: jest.fn(),
+            startProcess: jest.fn(),
             on: jest.fn(),
             processes: {},
         };
@@ -107,4 +109,47 @@ describe('prepareServer storage-startup retry', () => {
         expect(ScreepsServer).toHaveBeenCalledTimes(3);
         expect(consoleErrorSpy).toHaveBeenCalledTimes(2);
     });
+});
+
+test('direct runtime overrides the environment per flag and keeps child environments isolated', async () => {
+    // Keep the mock environment local to this test and restore the original process object.
+    const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        ...optimizationEnvironment(LEGACY_OPTIMIZATIONS),
+        SIT_OPT_ENGINE_RPC_V8: '1',
+        SIT_OPT_ENGINE_CODE_CACHE: '1',
+    });
+    const startProcess = jest.fn().mockResolvedValueOnce('process').mockRejectedValueOnce(new Error('start failed'));
+    ScreepsServer.mockImplementation(() => ({
+        startProcess,
+        world: { reset: jest.fn() },
+        on: jest.fn(),
+        processes: {},
+    }));
+    try {
+        const prepared = await prepareServer({
+            rooms: ['W0N1'],
+            optimizations: { engineRpcV8: false },
+        });
+        const roleEnv = { STORAGE_PORT: '12345', SIT_OPT_ENGINE_RPC_V8: '1' };
+        await expect(prepared.server.startProcess('storage', 'storage.js', roleEnv)).resolves.toBe('process');
+        await expect(prepared.server.startProcess('storage', 'storage.js', roleEnv)).rejects.toThrow('start failed');
+        expect(startProcess.mock.contexts).toEqual([prepared.server, prepared.server]);
+        const expected = {
+            STORAGE_PORT: '12345',
+            SIT_OPT_ENGINE_CODE_CACHE: '1',
+            SIT_OPT_ENGINE_RPC_V8: '0',
+            SIT_OPT_ENGINE_IN_PROCESS: '0',
+            SIT_OPT_ENGINE_ROOM_GUARD: '0',
+            SIT_OPT_ENGINE_RESET_ACTIVE_ROOMS: '0',
+        };
+        expect(startProcess.mock.calls).toEqual([
+            ['storage', 'storage.js', expected],
+            ['storage', 'storage.js', expected],
+        ]);
+        expect(roleEnv).toEqual({ STORAGE_PORT: '12345', SIT_OPT_ENGINE_RPC_V8: '1' });
+        expect(process.env.SIT_OPT_ENGINE_RPC_V8).toBe('1');
+    } finally {
+        env.restore();
+    }
 });

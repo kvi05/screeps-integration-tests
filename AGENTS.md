@@ -53,6 +53,9 @@ performance changes in the engine, world loop and Viewer. Keep timing optional,
 run paired variants in fresh workers with fixed inputs, and share results only
 after checking game state. Keep local bundles, snapshots and Memory out of
 benchmark artifacts.
+Resolve optimization switches at launch and pass them explicitly across
+worker and runtime boundaries. Check requested and effective settings separately
+in benchmark results. See [configuration](./docs/CONFIG.md#optimization-switches).
 
 ## Choose a project skill
 

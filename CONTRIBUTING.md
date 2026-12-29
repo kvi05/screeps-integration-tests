@@ -167,6 +167,12 @@ The JSON contains the local module's byte count and validation status. The
 module, bot logs, Memory, world snapshots and absolute paths stay out of JSON.
 Result files from different machines serve as context for separate runs.
 
+Benchmark reports record the requested values in `settings.optimizations.requested`
+and the effective values in `runs[].optimizations.effective`. External
+checkouts have an effective value of `null` because their execution paths are
+unknown to the benchmark. Use the [independent switches](./docs/CONFIG.md#optimization-switches)
+to compare one change at a time in fresh workers.
+
 Each phase reports the sample count, time, p50, p95 and TPS. Percentiles use
 linear interpolation. TPS is the number of successful samples divided by their
 total elapsed time in seconds. First-tick, warmup and measured samples have

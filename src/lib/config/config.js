@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { parseArgs, HelpRequested, VersionRequested } = require('./cli');
+const { OPTIMIZATION_ENV, LEGACY_OPTIMIZATIONS, resolveOptimizations } = require('./optimizations');
 const { version: PACKAGE_VERSION } = require('../../../package.json');
 const { safeRequire, safeReadFile, ConfigError, MissingFileError } = require('../errors');
 
@@ -43,6 +44,7 @@ const { safeRequire, safeReadFile, ConfigError, MissingFileError } = require('..
  * @property {string|null} buildCommand — Shell command to build the bot; runs from `process.cwd()` only when `--build` is passed (e.g. `npm run build`)
  * @property {string[]} require         — Module paths to pre-load before any scenario
  * @property {Object<string,string>} env — Environment variables passed to worker processes
+ * @property {import('../types').Optimizations} optimizations — Resolved optimization requests for a launch
  * @property {boolean} [viewer]         — Start browser viewer UI (Scenario Manager). If --only is specified, auto-launches that scenario; otherwise opens the Scenario Manager screen.
  * @property {number|null} [viewerPort] — Fixed port for the viewer UI server; null = pick a free port automatically. Useful with the client dev server (SIT_VIEWER_PORT).
  * @property {Object} [viewerOptions]   — Fine-tuning for viewer mode:
@@ -67,6 +69,7 @@ const DEFAULTS = {
     buildCommand: null,
     require: [],
     env: {},
+    optimizations: LEGACY_OPTIMIZATIONS,
     viewer: false,
     viewerPort: null,
     viewerOptions: {
@@ -257,7 +260,7 @@ function resolvePaths(cfg, configDir) {
  *
  * @param {string[]} [argv] - CLI args (e.g. `process.argv.slice(2)`)
  * @param {string} [cwd] - Working directory (default `process.cwd()`)
- * @param {Partial<FrameworkConfig>} [overrides] - Explicit overrides for testing
+ * @param {Partial<Omit<FrameworkConfig, 'optimizations'>> & {optimizations?: Partial<import('../types').Optimizations>}} [overrides]
  * @returns {{ config: FrameworkConfig, configPath: string|null }}
  * @throws {HelpRequested} When `--help` is present in argv
  * @throws {VersionRequested} When `--version` is present in argv
@@ -284,7 +287,16 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
             }
         }
     } catch (err) {
-        if (err instanceof HelpRequested || err instanceof VersionRequested) {
+        if (err instanceof HelpRequested) {
+            throw new HelpRequested(
+                err.helpText +
+                    '\nOptimization environment variables (0 or 1, default 0):\n' +
+                    Object.values(OPTIMIZATION_ENV)
+                        .map((name) => `  ${name}`)
+                        .join('\n'),
+            );
+        }
+        if (err instanceof VersionRequested) {
             throw err;
         }
         throw new ConfigError('CLI_PARSE_ERROR', null, {
@@ -332,7 +344,13 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
     }
 
     // 4. explicit overrides (for unit tests and self-test mode)
-    Object.assign(cfg, overrides);
+    const { optimizations: optimizationOverrides, ...restOverrides } = overrides;
+    Object.assign(cfg, restOverrides);
+    const optimizationEnv = Object.fromEntries(
+        Object.values(OPTIMIZATION_ENV).map((name) => [name, process.env[name] ?? cfg.env?.[name]]),
+    );
+    const configuredOptimizations = resolveOptimizations(cfg.optimizations, {});
+    cfg.optimizations = resolveOptimizations(optimizationOverrides, optimizationEnv, configuredOptimizations);
 
     // Fail loud, fail early: the CLI path validates --viewerPort (int, min/max),
     // but config-file and override values reach this point unchecked. A bad
@@ -358,7 +376,7 @@ function resolveConfig(argv = process.argv.slice(2), cwd = process.cwd(), overri
  */
 function printHelpAndExit() {
     try {
-        parseArgs(CLI_SCHEMA, ['--help']);
+        resolveConfig(['--help']);
     } catch (err) {
         if (err instanceof HelpRequested) {
             console.log(err.helpText);

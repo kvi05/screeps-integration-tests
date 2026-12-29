@@ -40,6 +40,16 @@ test('quick, cold, candidate and metrics options resolve explicitly', () => {
     );
 });
 
+test('resolves requested optimizations before planning a benchmark', () => {
+    const options = parseOptions(['--quick'], { SIT_OPT_BATCH_EVENT_LOGS: '1', SIT_OPT_ENGINE_CODE_CACHE: '0' });
+    expect(options.optimizations).toMatchObject({
+        batchEventLogs: true,
+        engineCodeCache: false,
+        viewerSingleSseSerialization: false,
+    });
+    expect(() => parseOptions(['--quick'], { SIT_OPT_BATCH_EVENT_LOGS: 'true' })).toThrow('SIT_OPT_BATCH_EVENT_LOGS');
+});
+
 test.each([
     ['--runs', '0'],
     ['--ticks', '1e3'],

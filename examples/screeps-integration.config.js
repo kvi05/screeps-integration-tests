@@ -15,4 +15,6 @@ module.exports = {
     cacheDir: './.cache',
     profilesDir: './profiles',
     jobs: 12,
+    // SIT_OPT_BATCH_EVENT_LOGS can override this request for one launch.
+    optimizations: { batchEventLogs: false },
 };

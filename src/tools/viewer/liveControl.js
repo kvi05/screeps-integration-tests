@@ -47,7 +47,10 @@ const { collectRoomVisuals } = require('./roomVisuals');
  * @param {string} opts.scenarioPath — scenario file path (for status messages)
  * @param {boolean} [opts.paused=false] — start paused
  * @param {number} [opts.speed=1000] — ticks per second (1000 = realtime, higher = faster)
- * @param {number} [opts.keyframeInterval=100] — send full Memory every N ticks * @param {boolean} [opts.preDisposed] — a `dispose` command already arrived at worker boot * @returns {TickInterceptor}
+ * @param {number} [opts.keyframeInterval=100] — send full Memory every N ticks
+ * @param {boolean} [opts.preDisposed] — a `dispose` command already arrived at worker boot
+ * @param {import('../../lib/types').Optimizations} [opts.optimizations] — resolved launch requests for Viewer capture
+ * @returns {TickInterceptor}
  */
 function createViewerInterceptor(opts = {}) {
     const control = new EventEmitter();

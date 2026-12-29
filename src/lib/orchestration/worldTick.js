@@ -117,6 +117,7 @@ async function observeAllBots(adapter, bots, report, metricsConfig, tickNum) {
  * @param {import('../types').EngineWatch} deps.engineWatch
  * @param {import('../types').InitializedWorld['dispatchEvents']} deps.dispatchEvents
  * @param {Pick<import('../types').WorldOpts,'onTick'|'events'|'until'>} deps.opts
+ * @param {import('../types').Optimizations} deps.optimizations — resolved launch requests for tick observations
  * @param {() => import('../types').TickInterceptor|null} deps.resolveInterceptor
  * @param {() => Promise<WorldReport>} deps.finalize
  * @param {import('../types').TickTimingsObserver} [deps.onTickTimings]

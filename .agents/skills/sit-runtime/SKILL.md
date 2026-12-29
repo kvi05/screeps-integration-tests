@@ -33,6 +33,10 @@ startup phase before changing retry, timeout or teardown behavior.
   Check `orchestration/initializeWorld.js` for rollback after `prepareServer`.
   Keep another world's processes and files intact.
 
+- Pass the five engine switches to each mockup instance through its
+  `startProcess` hook. Scope values to the child environment and preserve
+  the parent environment. Verify main and child roles independently.
+
 ## Verify by failure mode
 
 From the repository root run `npm test -- --runInBand tests/prepareServerRetry.test.js tests/engineWatch.test.js tests/cleanup.test.js`.

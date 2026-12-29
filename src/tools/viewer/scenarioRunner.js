@@ -145,6 +145,7 @@ function assertFunction(value, name) {
  *   forwarded to `runScenario` (default matches the config default).
  * @param {boolean} [deps.profiling=false] — enable profiling in scenario opts.
  * @param {string} [deps.snapshotsDir] — snapshots directory forwarded to workers.
+ * @param {import('../../lib/types').Optimizations} [deps.optimizations] — resolved requests forwarded to every worker.
  * @param {import('../../lib/types').ViewerOptions} [deps.viewerOptions] —
  *   viewer options forwarded to interactive workers (`paused` decides the
  *   initial status broadcast).
@@ -191,6 +192,7 @@ function createScenarioRunner(deps) {
         profiling = false,
         snapshotsDir,
         viewerOptions,
+        optimizations,
         roomFixturesDir = null,
         scenariosDir = '',
         replayBufferTicks = 3000,
@@ -297,7 +299,7 @@ function createScenarioRunner(deps) {
             if (interactive) interactiveRunning++;
             const scenarioName = computeScenarioName({ scenarioPath, interactive, snapshotData });
 
-            const opts = { profiling, snapshotsDir };
+            const opts = { profiling, snapshotsDir, optimizations };
 
             if (interactive) {
                 opts.viewer = true;

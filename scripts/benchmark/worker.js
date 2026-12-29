@@ -114,10 +114,14 @@ async function runWorker(options, send) {
             memoryFixturesDir: process.cwd(),
             metrics,
             profiling: false,
+            optimizations: options.optimizations,
         };
         if (mode === 'viewer') {
             const { createBenchmarkInterceptor } = require('./viewer');
-            worldOptions.tickInterceptor = createBenchmarkInterceptor({ frameworkRoot });
+            worldOptions.tickInterceptor = createBenchmarkInterceptor({
+                frameworkRoot,
+                optimizations: options.optimizations,
+            });
         }
         if (mode === 'engine') {
             world = await openEngineWorld(frameworkRoot, worldOptions, onTickTimings);

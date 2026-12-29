@@ -438,3 +438,122 @@ describe('config CLI_SCHEMA', () => {
         expect(optKeys).toContain('only');
     });
 });
+
+describe('config optimizations', () => {
+    const switches = [
+        ['batchEventLogs', 'SIT_OPT_BATCH_EVENT_LOGS'],
+        ['batchRoomObservations', 'SIT_OPT_BATCH_ROOM_OBSERVATIONS'],
+        ['viewerSharedObjectRead', 'SIT_OPT_VIEWER_SHARED_OBJECT_READ'],
+        ['viewerSingleSseSerialization', 'SIT_OPT_VIEWER_SINGLE_SSE_SERIALIZATION'],
+        ['engineCodeCache', 'SIT_OPT_ENGINE_CODE_CACHE'],
+        ['engineRpcV8', 'SIT_OPT_ENGINE_RPC_V8'],
+        ['engineInProcess', 'SIT_OPT_ENGINE_IN_PROCESS'],
+        ['engineRoomGuard', 'SIT_OPT_ENGINE_ROOM_GUARD'],
+        ['engineResetActiveRooms', 'SIT_OPT_ENGINE_RESET_ACTIVE_ROOMS'],
+    ];
+    const allOff = Object.fromEntries(switches.map(([key]) => [key, false]));
+    const allOn = Object.fromEntries(switches.map(([key]) => [key, true]));
+    let tmpDir;
+    let originalEnv;
+
+    beforeEach(() => {
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'config-optimizations-'));
+        originalEnv = Object.fromEntries(switches.map(([, name]) => [name, process.env[name]]));
+        for (const [, name] of switches) delete process.env[name];
+    });
+
+    afterEach(() => {
+        for (const [, name] of switches) {
+            if (originalEnv[name] === undefined) delete process.env[name];
+            else process.env[name] = originalEnv[name];
+        }
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    function writeConfig(config) {
+        fs.writeFileSync(
+            path.join(tmpDir, 'screeps-integration.config.js'),
+            'module.exports = ' + JSON.stringify(config) + ';',
+            'utf8',
+        );
+    }
+
+    it('defaults every switch to off', () => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        expect(resolveConfig([], tmpDir, {}).config.optimizations).toEqual(allOff);
+    });
+
+    it.each(switches)('enables only %s with %s=1', (key, name) => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        process.env[name] = '1';
+        expect(resolveConfig([], tmpDir, {}).config.optimizations).toEqual({ ...allOff, [key]: true });
+    });
+
+    it.each(switches)('disables only %s with %s=0', (key, name) => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        for (const [, variable] of switches) process.env[variable] = '1';
+        process.env[name] = '0';
+        expect(resolveConfig([], tmpDir, {}).config.optimizations).toEqual({ ...allOn, [key]: false });
+    });
+
+    it('merges sources per key with explicit false taking precedence', () => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        writeConfig({
+            optimizations: { batchEventLogs: true, batchRoomObservations: true, viewerSharedObjectRead: true },
+            env: { SIT_OPT_BATCH_EVENT_LOGS: '0', SIT_OPT_ENGINE_CODE_CACHE: '1' },
+        });
+        process.env.SIT_OPT_BATCH_EVENT_LOGS = '1';
+        process.env.SIT_OPT_ENGINE_CODE_CACHE = '0';
+        const { config } = resolveConfig([], tmpDir, {
+            optimizations: { batchEventLogs: false, engineRpcV8: true },
+        });
+        expect(config.optimizations).toEqual({
+            ...allOff,
+            batchRoomObservations: true,
+            viewerSharedObjectRead: true,
+            engineRpcV8: true,
+        });
+        delete process.env.SIT_OPT_BATCH_EVENT_LOGS;
+        delete process.env.SIT_OPT_ENGINE_CODE_CACHE;
+        expect(resolveConfig([], tmpDir, {}).config.optimizations).toEqual({
+            ...allOff,
+            batchRoomObservations: true,
+            viewerSharedObjectRead: true,
+            engineCodeCache: true,
+        });
+    });
+
+    it.each(['', 'true', 'false', '2', ' 1', '01'])('rejects invalid environment value %p', (value) => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        process.env.SIT_OPT_ENGINE_RPC_V8 = value;
+        expect(() => resolveConfig([], tmpDir, {})).toThrow(/SIT_OPT_ENGINE_RPC_V8/);
+        expect(() => resolveConfig([], tmpDir, {})).toThrow(/0.*1/);
+    });
+
+    it('rejects invalid config.env values with the variable name', () => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        writeConfig({ env: { SIT_OPT_ENGINE_ROOM_GUARD: 'yes' } });
+        expect(() => resolveConfig([], tmpDir, {})).toThrow(/SIT_OPT_ENGINE_ROOM_GUARD/);
+    });
+
+    it.each([{ engineRpcV8: '1' }, { engineRpcV8: 1 }, { unknownOptimization: true }, null, []])(
+        'rejects invalid structured optimizations %p',
+        (optimizations) => {
+            const { resolveConfig } = require('../src/lib/config/config');
+            expect(() => resolveConfig([], tmpDir, { optimizations })).toThrow(
+                /optimization|engineRpcV8|unknownOptimization/i,
+            );
+            writeConfig({ optimizations });
+            expect(() => resolveConfig([], tmpDir, {})).toThrow(/optimization|engineRpcV8|unknownOptimization/i);
+        },
+    );
+
+    it('honors inherited switches in demo without loading the local config', () => {
+        const { resolveConfig } = require('../src/lib/config/config');
+        fs.writeFileSync(path.join(tmpDir, 'screeps-integration.config.js'), 'throw new Error("local config loaded");');
+        process.env.SIT_OPT_ENGINE_IN_PROCESS = '1';
+        const { config, configPath } = resolveConfig(['demo', '--viewer'], tmpDir, {});
+        expect(configPath).toBeNull();
+        expect(config.optimizations).toEqual({ ...allOff, engineInProcess: true });
+    });
+});

@@ -176,6 +176,7 @@ function serveStatic(res, filePath) {
  * @param {Function} [opts.sendCommand] — callback to forward commands to worker: (cmd) => void
  * @param {string} [opts.snapshotsDir] — directory for saved world snapshots (*.json)
  * @param {string} [opts.scenariosDir] — directory containing *.scenario.js files
+ * @param {import('../../lib/types').Optimizations} [opts.optimizations] — resolved launch requests for Viewer delivery
  * @param {Function} [opts.onRunScenario] — callback to run a scenario: (scenarioPath, interactive) => void
  * @param {Function} [opts.onRunFromSnapshot] — callback to launch from snapshot: (snapshotData) => void
  * @param {Function} [opts.onRunAll] — callback to run all scenarios: atomically stop everything, then queue the full suite

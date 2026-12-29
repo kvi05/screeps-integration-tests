@@ -7,6 +7,7 @@ const { createRequire } = require('node:module');
 const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
+const { LEGACY_OPTIMIZATIONS } = require('../../src/lib/config/optimizations');
 const { launchWorker } = require('./launcher');
 const {
     summarizeRuns,
@@ -118,6 +119,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         ticks: options.ticks,
         timing: options.timing,
         metrics: group.metrics,
+        optimizations: options.optimizations,
     };
     let runDir;
     let viewer;
@@ -187,6 +189,9 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         pair,
         scenario,
         expectedTicks: 1 + options.warmup + options.ticks,
+        // This checkout uses the legacy paths. The implementation in another checkout is unknown.
+        // When an optimization ships, report its effect from the component that executes it.
+        optimizations: { effective: variant.frameworkRoot === ROOT ? LEGACY_OPTIMIZATIONS : null },
         ...result,
     });
 }
@@ -322,6 +327,7 @@ async function runSeries(options, signal, log) {
             scenariosPerRun: options.scenarios,
             localBundle: Boolean(options.bundlePath),
             candidateCheckout: Boolean(options.candidate),
+            optimizations: { requested: options.optimizations },
         },
         plannedRuns: trials.length * options.scenarios,
         interrupted: signal.aborted,

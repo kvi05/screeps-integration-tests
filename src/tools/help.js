@@ -67,6 +67,7 @@ const TIPS = [
         'pin the viewer port for the dev proxy (then: npm run viewer:dev)',
     ],
     ['npx sit --help', 'full CLI flag reference'],
+    ['SIT_OPT_BATCH_EVENT_LOGS=1 npx sit', 'enable one optimization switch (see docs/CONFIG.md)'],
     ['node scripts/benchmark-ticks.js --quick', 'compare real engine and SIT ticks from a checkout'],
 ];
 

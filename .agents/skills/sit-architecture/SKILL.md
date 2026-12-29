@@ -25,6 +25,10 @@ Work from the repository root. Read only the specialist skills touched by the ch
    Distinguish JSDoc type references from executable imports. Resolve a cycle by
    moving ownership or injecting a capability. A delayed import can still form a cycle.
 
+Optimization switches resolve at the launch boundary and pass explicitly to
+world and runtime owners. Preserve per-key overrides and distinguish requested
+settings from effective behavior.
+
 ## Verify the contract
 
 - Run `npm test -- --runInBand tests/architecture.test.js`. Follow the reported
