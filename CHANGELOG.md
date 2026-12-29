@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] — 2026-12-29
+
 ### Fixed
 
 - Failed world initialization now releases the server and console listeners,
   preserves the startup error and leaves scenario totals unchanged. Concurrent
-  world starts use distinct cache directories.
+  world starts use distinct cache directories. [#74](https://github.com/kvi05/screeps-integration-tests/pull/74)
+
+### Changed
+
+- Stable GitHub releases publish the CI-verified npm archive through Trusted
+  Publishing.
+- The npm package includes the Viewer, bundled demo and snapshot API from the
+  [3.1.0 release](https://github.com/kvi05/screeps-integration-tests/releases/tag/v3.1.0).
 
 ## [3.1.0] — 2026-12-25
 
@@ -388,7 +397,8 @@ PR #20 [Docs/fix docs - #20](https://github.com/kvi05/screeps-integration-tests/
 - GitHub Actions CI with caching.
 - Full set of unit tests (Jest) and integration scenarios.
 
-[Unreleased]: https://github.com/kvi05/screeps-integration-tests/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/kvi05/screeps-integration-tests/compare/v3.1.1...HEAD
+[3.1.1]: https://github.com/kvi05/screeps-integration-tests/releases/tag/v3.1.1
 [3.1.0]: https://github.com/kvi05/screeps-integration-tests/releases/tag/v3.1.0
 [3.0.0]: https://github.com/kvi05/screeps-integration-tests/releases/tag/v3.0.0
 [2.0.0]: https://github.com/kvi05/screeps-integration-tests/releases/tag/v2.0.0
