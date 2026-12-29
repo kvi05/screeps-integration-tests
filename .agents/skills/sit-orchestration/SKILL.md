@@ -27,6 +27,9 @@ and distinguish caller options, per-world state and worker-wide state.
    tick number for samples even though `report.ticksRun` has advanced.
    Exercise [worldTick.js](../../../src/lib/orchestration/worldTick.js) through
    both loops with `tests/worldTick.test.js` before changing the sequence.
+   Preserve the internal `TickTimingsObserver` for the [tick benchmark](../../../CONTRIBUTING.md#tick-performance-benchmark).
+   It receives one sample after a completed step and performs no I/O. Keep
+   timers out of the default step when the observer is unset.
 4. `run()` honors an existing stop reason, applies delay between ticks, exports
    profiles and finalizes on exit. `tick(n)` checks `until.maxTicks` on entry
    and shares the single-tick path. Preserve these differences when extracting code.

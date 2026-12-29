@@ -22,6 +22,8 @@ startup phase before changing retry, timeout or teardown behavior.
   pubsub and world operations. Extend this facade for new vendor interactions.
   `addBots` owns users, code and console subscriptions. Initial structures and
   controllers belong to materialization.
+  Preserve the driver error marker when flattening pubsub console messages so
+  report and Viewer classifiers retain error severity.
 - Follow `attachEngineWatch` through activation after `server.start()` and
   `engineWatch.race` during ticks and profile export. Surface engine death
   promptly. Preserve the distinction between an engine crash, a restartable
@@ -38,3 +40,8 @@ Use `tests/engineSnapshot.test.js` for compatibility changes and `tests/storageA
 for storage contracts. Run `npm run test:integration -- --only runtime-isolation`
 to verify independence with real servers. Update [setup guidance](../../../docs/GETTING-STARTED.md)
 when prerequisites or actionable errors change.
+
+For timing changes, use the [tick benchmark](../../../CONTRIBUTING.md#tick-performance-benchmark).
+Its direct-engine path uses `initializeWorld` with the same room and bot inputs
+as the SIT path. Preserve the engine crash guard and time setup and disposal
+separately from ticks. Verify identical active rooms, game time and final bot Memory.

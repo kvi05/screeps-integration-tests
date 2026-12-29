@@ -39,3 +39,8 @@ Run `npm test -- --runInBand tests/config.test.js tests/cli.test.js tests/runSce
 Check `npm run test:integration:smoke` and `node bin/screeps-integration-tests.js demo`.
 For transport changes also follow [sit-viewer](../sit-viewer/SKILL.md) and check
 the server and client agree on status transitions.
+
+The [development tick benchmark](../../../CONTRIBUTING.md#tick-performance-benchmark)
+uses a temporary directory per worker and a separate result protocol. A worker
+result is complete after successful exit. Test incomplete checkpoints and verify
+the process tree and files are gone after timeout or cancellation.

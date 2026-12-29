@@ -48,6 +48,12 @@ failure, cancellation, restart and late messages as applicable.
 Keep iteration and throttling in `world.js`. Both loops use `worldTick.js`
 for a single step and record samples against the pre-increment tick.
 
+Use the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) for
+performance changes in the engine, world loop and Viewer. Keep timing optional,
+run paired variants in fresh workers with fixed inputs, and share results only
+after checking game state. Keep local bundles, snapshots and Memory out of
+benchmark artifacts.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

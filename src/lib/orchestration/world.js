@@ -55,12 +55,23 @@ const DEFAULT_MAX_TICKS = 100;
  * @returns {Promise<WorldInstance>}
  */
 async function createWorld(opts) {
-    return initializeWorld(opts, (state) => bindWorld(opts, state));
+    return createWorldWithTimings(opts);
+}
+
+/**
+ * Internal entry point for the development benchmark.
+ * @param {WorldOpts} opts
+ * @param {import('../types').TickTimingsObserver} [onTickTimings]
+ * @returns {Promise<WorldInstance>}
+ */
+async function createWorldWithTimings(opts, onTickTimings) {
+    return initializeWorld(opts, (state) => bindWorld(opts, state, onTickTimings));
 }
 
 /**
  * @param {WorldOpts} opts
  * @param {import('../types').InitializedWorld} state
+ * @param {import('../types').TickTimingsObserver} [onTickTimings]
  * @returns {WorldInstance}
  */
 function bindWorld(
@@ -80,6 +91,7 @@ function bindWorld(
         helpers,
         release,
     },
+    onTickTimings,
 ) {
     // ─── Main loop ────────────────────────────────────────────────
 
@@ -106,6 +118,7 @@ function bindWorld(
         opts,
         resolveInterceptor,
         finalize,
+        onTickTimings,
     });
 
     /**
@@ -222,6 +235,7 @@ function bindWorld(
 
 module.exports = {
     createWorld,
+    createWorldWithTimings,
     buildCanonicalRoom,
     resolveDistDir,
     resolveCacheBase,

@@ -1,7 +1,7 @@
 'use strict';
 
 const { EventEmitter } = require('node:events');
-const { createWorld } = require('../src/lib/orchestration/world');
+const { createWorld, createWorldWithTimings } = require('../src/lib/orchestration/world');
 const { prepareServer, addBots } = require('../src/lib/runtime/runtime');
 const { collectMetrics, collectBotMetrics } = require('../src/lib/observers/metrics');
 const { setTickInterceptor, clearTickInterceptor } = require('../src/lib/orchestration/tickHooks');
@@ -23,7 +23,7 @@ afterEach(async () => {
     jest.clearAllMocks();
 });
 
-async function setup(options = {}, order = []) {
+async function setup(options = {}, order = [], onTickTimings) {
     let objects = [{ _id: 'lost', user: 'id' }];
     const record = (name, value) => () => {
         order.push(name);
@@ -58,12 +58,15 @@ async function setup(options = {}, order = []) {
     addBots.mockResolvedValueOnce({ bots: { a: bot }, resolvedBots: { a: {} } });
     collectMetrics.mockImplementation(record('room', { rcl: 2 }));
     collectBotMetrics.mockImplementation(record('bot', { cpu: 3 }));
-    const world = await createWorld({
+    const worldOptions = {
         rooms: [{ name: 'R' }],
         bots: [{ username: 'a' }],
         metrics: { every: 3, rooms: true, bots: true },
         ...options,
-    });
+    };
+    const world = await (onTickTimings
+        ? createWorldWithTimings(worldOptions, onTickTimings)
+        : createWorld(worldOptions));
     worlds.push(world);
     return { world, adapter, server, engineWatch };
 }
@@ -134,6 +137,29 @@ test('one step from a saved tick preserves owners, hook arguments and observatio
     expect(world.report.metrics.series('bots', 'a')[0].tick).toBe(6);
     await world.run();
     expect(server.tick).toHaveBeenCalledTimes(1);
+});
+
+test('reports monotonic phase durations for each completed step through both loops', async () => {
+    const timings = jest.fn();
+    const { world } = await setup({ ticks: 2, tickInterceptor: { afterTick: jest.fn() } }, [], timings);
+    await world.tick();
+    await world.run();
+
+    expect(timings).toHaveBeenCalledTimes(2);
+    for (const [sample] of timings.mock.calls) {
+        expect(Object.keys(sample).sort()).toEqual(['afterTickMs', 'finalizeMs', 'observationsMs', 'serverMs']);
+        expect(Object.values(sample).every((ms) => Number.isFinite(ms) && ms >= 0)).toBe(true);
+    }
+});
+
+test('skipped or thrown steps emit no timing sample', async () => {
+    const timings = jest.fn();
+    const beforeTick = jest.fn().mockResolvedValueOnce(true);
+    const { world, server } = await setup({ tickInterceptor: { beforeTick } }, [], timings);
+    await world.tick();
+    server.tick.mockRejectedValueOnce(new Error('engine crash'));
+    await expect(world.tick()).rejects.toThrow('engine crash');
+    expect(timings).not.toHaveBeenCalled();
 });
 
 test.each(['run', 'tick'])('%s stops before server advancement and prefers explicit hooks', async (method) => {

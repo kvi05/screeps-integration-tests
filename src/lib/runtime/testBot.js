@@ -44,7 +44,8 @@ class TestBot extends EventEmitter {
             const { messages, error } = data;
             const { log = [], results = [] } = messages || {};
             if (error) {
-                log.push(error);
+                const line = String(error);
+                log.push(line.includes('[ERROR]') ? line : `[ERROR] ${line}`);
             }
             this.emit('console', log, results, this._id, this._username);
         });

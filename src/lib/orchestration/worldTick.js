@@ -1,5 +1,6 @@
 'use strict';
 
+const { performance } = require('node:perf_hooks');
 const { readEventLog, accumulateEvents } = require('../observers/eventLog');
 const { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics } = require('../observers/metrics');
 const { checkStopCondition } = require('../observers/predicate');
@@ -13,9 +14,14 @@ const { getRoomRcl } = require('./worldHelpers');
  *
  * @param {import('@cool-andre/screeps-server-mockup').ScreepsServer} server
  * @param {WorldReport} report
+ * @param {import('../types').TickTimings} [timings]
  */
-async function doServerTick(server, report) {
+async function doServerTick(server, report, timings) {
+    const start = timings && performance.now();
     await server.tick();
+    if (timings) {
+        timings.serverMs = performance.now() - start;
+    }
     report.ticksRun++;
 }
 
@@ -113,9 +119,19 @@ async function observeAllBots(adapter, bots, report, metricsConfig, tickNum) {
  * @param {Pick<import('../types').WorldOpts,'onTick'|'events'|'until'>} deps.opts
  * @param {() => import('../types').TickInterceptor|null} deps.resolveInterceptor
  * @param {() => Promise<WorldReport>} deps.finalize
+ * @param {import('../types').TickTimingsObserver} [deps.onTickTimings]
  * @returns {(world: import('../types').WorldInstance) => Promise<boolean>} true to end this loop
  */
-function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, opts, resolveInterceptor, finalize }) {
+function createWorldTick({
+    adapter,
+    metricsConfig,
+    engineWatch,
+    dispatchEvents,
+    opts,
+    resolveInterceptor,
+    finalize,
+    onTickTimings,
+}) {
     return async function doTick(worldInstance) {
         const { server, report, bots, rooms: roomStatus } = worldInstance;
         // Events and samples use the pre-increment tick, including after restore.
@@ -136,6 +152,8 @@ function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, 
             if (shouldStop) return true;
         }
 
+        const timings = onTickTimings ? {} : undefined;
+        let start = timings && performance.now();
         // Ownership snapshot BEFORE tick — captures objects that may be destroyed
         for (const name of Object.keys(roomStatus)) {
             try {
@@ -145,12 +163,19 @@ function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, 
                 // non-critical
             }
         }
+        if (timings) {
+            timings.observationsMs = performance.now() - start;
+        }
 
         // An engine crash rejects with ENGINE_CRASH instead of hanging
         // server.tick() forever (signal-deaths are silent in the mockup).
-        await engineWatch.race(doServerTick(server, report));
+        await engineWatch.race(doServerTick(server, report, timings));
+        start = timings && performance.now();
         await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum);
         await observeAllBots(adapter, bots, report, metricsConfig, tickNum);
+        if (timings) {
+            timings.observationsMs += performance.now() - start;
+        }
 
         // Events (declarative)
         await dispatchEvents(opts.events, tickNum, adapter);
@@ -162,6 +187,7 @@ function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, 
 
         // ── Tick interceptor: after tick ─────────────────────────────────
         if (interceptor && interceptor.afterTick) {
+            start = timings && performance.now();
             await interceptor.afterTick({
                 tickNum,
                 adapter,
@@ -170,6 +196,9 @@ function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, 
                 bots,
                 server,
             });
+            if (timings) {
+                timings.afterTickMs = performance.now() - start;
+            }
         }
 
         // Predicate check
@@ -184,10 +213,15 @@ function createWorldTick({ adapter, metricsConfig, engineWatch, dispatchEvents, 
 
         // Keep world.report current after each tick
         // (finalMemory, wallClockMs, RCL, profileText, profileCallgrind)
+        start = timings && performance.now();
         try {
             await finalize();
         } catch (e) {
             report.frameworkWarnings.push(`finalizeReport tick ${tickNum}: ${e.message ?? String(e)}`);
+        }
+        if (timings) {
+            timings.finalizeMs = performance.now() - start;
+            onTickTimings(timings);
         }
 
         return shouldStop;

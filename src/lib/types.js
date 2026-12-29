@@ -364,6 +364,25 @@
  */
 
 /**
+ * Elapsed milliseconds from a completed SIT step, available to internal tools.
+ * Observations cover ownership before the engine advances and room/bot observers
+ * afterwards. Finalization and the tool's afterTick callback have separate timings.
+ * @typedef {Object} TickTimings
+ * @property {number} serverMs
+ * @property {number} observationsMs
+ * @property {number} finalizeMs
+ * @property {number} [afterTickMs]
+ */
+
+/**
+ * Synchronous, non-throwing observer of one completed step. A skipped or thrown
+ * step emits no sample. The observer owns its samples and needs no cleanup.
+ * @callback TickTimingsObserver
+ * @param {TickTimings} timings
+ * @returns {void}
+ */
+
+/**
  * Viewer fine-tuning options.
  *
  * Mirrors `config.viewerOptions` — users set these in

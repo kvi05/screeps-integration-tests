@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Development benchmarks for real Screeps ticks, SIT observations, Viewer
+  delivery and batch throughput. Compare checkouts using fixed workloads and
+  machine-readable paired results. [Run the benchmark](./CONTRIBUTING.md#tick-performance-benchmark).
+
+### Fixed
+
+- Driver-reported bot exceptions retain error severity in SIT reports and the
+  Viewer console, including plain JavaScript `Error` instances.
+
 ## [3.1.1] — 2026-12-29
 
 ### Fixed

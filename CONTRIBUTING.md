@@ -103,6 +103,85 @@ Scripts are grouped by prefix — run `npm run help` for the annotated catalog.
 | `npm run test:integration:profiling` | Scenarios with callgrind profiling |
 | `npm run fixture:capture`            | Capture a memory fixture           |
 
+### Tick performance benchmark
+
+Run the benchmark from the repository root with Node 24. From a clean
+checkout, install dependencies and run the smoke scenario once to prepare the
+engine snapshot for the installed Node/V8 version.
+
+```bash
+npm run setup
+npm run test:integration:smoke
+node scripts/benchmark-ticks.js --quick --output ticks-quick.json
+node scripts/benchmark-ticks.js --output ticks-baseline.json
+```
+
+The baseline pairs direct engine ticks with full headless SIT steps on the
+same one-room and 25-room workloads. Each world runs in a fresh worker. The
+default is five pairs per workload, alternating engine/SIT and SIT/engine.
+Each worker times the first tick separately, warms up for 50 ticks and times
+500 more. The quick series uses one pair, 3 warmup ticks and 8 measured ticks.
+Use the baseline on an otherwise idle machine. Allow up to tens of minutes for
+the default series. The [recorded baseline](./docs/benchmarks/ticks-baseline.json)
+contains the machine, revisions, settings and individual measurements.
+
+| Profile    | Scope                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `baseline` | Paired direct engine and headless SIT steps for 1 and 25 active rooms                               |
+| `cold`     | World setup, the first SIT tick and disposal in each fresh worker                                   |
+| `engine`   | Direct `server.tick()` using the same initialized world and engine crash guard                      |
+| `headless` | Full SIT steps with room and bot sampling disabled                                                  |
+| `metrics`  | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.       |
+| `viewer`   | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling. |
+| `suite`    | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.             |
+
+The `simple-1room` and `simple-25rooms` workloads run one bot that records
+`Game.time`. Choose `synthetic-1room` or `synthetic-25rooms` to exercise a
+deterministic 1 MiB main module. Use `dense-25rooms` for four bots, 25 rooms with
+structures and creeps, and harvest events. Pass `--workload` once per workload.
+
+```bash
+node scripts/benchmark-ticks.js --profile cold --quick --workload synthetic-1room
+node scripts/benchmark-ticks.js --profile metrics --workload dense-25rooms --metrics-every 5 --quick
+node scripts/benchmark-ticks.js --profile viewer --workload simple-25rooms --quick
+node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
+```
+
+Compare a patch and its base on the same host by passing the candidate's
+installed checkout to `--candidate`. The benchmark runs the same profile and
+inputs against both checkouts. It alternates their order in each pair. Prepare
+the engine snapshot once in each checkout. `--timing throughput` times the full
+step with the detailed phase observer disabled. Use that mode to compare older
+headless checkouts that lack the internal timing observer. Retain the same Node
+version and settings for both variants.
+
+```bash
+node scripts/benchmark-ticks.js --profile headless --workload simple-25rooms --candidate ../sit-candidate --timing throughput --output ticks-patch.json
+node scripts/benchmark-ticks.js --profile headless --workload simple-25rooms --candidate ../sit-candidate --bundle ../bot/dist/main.js --quick --output ticks-local.json
+```
+
+`--bundle` accepts an explicit self-contained JavaScript module that exports
+`loop`. A local bot is checked for engine advancement and errors. The built-in
+workloads also check expected bot Memory and normalized room state and events.
+The JSON contains the local module's byte count and validation status. The
+module, bot logs, Memory, world snapshots and absolute paths stay out of JSON.
+Result files from different machines serve as context for separate runs.
+
+Each phase reports the sample count, time, p50, p95 and TPS. Percentiles use
+linear interpolation. TPS is the number of successful samples divided by their
+total elapsed time in seconds. First-tick, warmup and measured samples have
+separate distributions. Summaries show spread between successful runs, and
+paired comparisons show absolute and relative effects. The Viewer profile times
+frame IPC, SSE send and receipt, and end-to-end frame delivery through parsing.
+Browser rendering and whole-process CPU/RSS are outside these measurements.
+The suite profile also reports throughput including worker startup and cleanup.
+
+Progress goes to stderr. JSON goes to stdout or to the new `--output` file. An
+invalid result, errored worker or timeout exits with code 1. Ctrl+C cancels the
+active workers, removes their temporary data, writes available results and exits
+with code 130. Incomplete runs retain their last checkpoint when available and
+are excluded from the comparison. See `--help` for run size and timeout options.
+
 ## Code conventions
 
 ### Module system

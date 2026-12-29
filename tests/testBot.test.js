@@ -14,6 +14,7 @@
  */
 
 const { TestBot } = require('../src/lib/runtime/testBot');
+const { createConsoleCapture, classifyConsoleLine } = require('../src/lib/runtime/console');
 
 // ─── Fake adapter ─────────────────────────────────────────────────────────
 
@@ -90,16 +91,28 @@ describe('TestBot', () => {
         expect(listener).toHaveBeenCalledWith(['hello'], ['1'], 'bot_1', 'bot');
     });
 
-    it('appends console errors to the log', async () => {
+    it('marks driver errors while preserving ordinary logs and console results', async () => {
         const adapter = createFakeAdapter();
         const bot = makeBot(adapter);
-        const listener = jest.fn();
+        const { report, handler } = createConsoleCapture();
+        const listener = jest.fn(handler);
         bot.on('console', listener);
         await bot.init();
 
-        const cb = adapter.handlers['user:bot_1/console'];
-        cb(JSON.stringify({ messages: { log: ['x'], results: [] }, error: 'boom' }));
+        const receive = adapter.handlers['user:bot_1/console'];
+        receive(
+            JSON.stringify({ messages: { log: ['Error: a normal log'], results: [42] }, error: 'Error: bot threw' }),
+        );
+        receive(JSON.stringify({ error: '[ERROR] already marked' }));
 
-        expect(listener).toHaveBeenCalledWith(['x', 'boom'], [], 'bot_1', 'bot');
+        expect(listener).toHaveBeenNthCalledWith(
+            1,
+            ['Error: a normal log', '[ERROR] Error: bot threw'],
+            [42],
+            'bot_1',
+            'bot',
+        );
+        expect(report.errors).toEqual(['[ERROR] Error: bot threw', '[ERROR] already marked']);
+        expect(classifyConsoleLine('Error: a normal log').level).toBe('info');
     });
 });

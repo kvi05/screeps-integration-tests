@@ -1,0 +1,206 @@
+'use strict';
+
+const childProcess = require('node:child_process');
+const path = require('node:path');
+const { performance } = require('node:perf_hooks');
+const { buildWorkload } = require('./workloads');
+const { summarizeSamples } = require('./stats');
+
+function openEngineWorld(frameworkRoot, options, onTickTimings) {
+    const { initializeWorld } = require(path.join(frameworkRoot, 'src/lib/orchestration/initializeWorld'));
+    return initializeWorld(options, ({ server, adapter, bots, report, roomStatus, helpers, release, engineWatch }) => ({
+        server,
+        adapter,
+        bots,
+        report,
+        rooms: roomStatus,
+        ...helpers,
+        dispose: release,
+        async tick() {
+            const start = onTickTimings && performance.now();
+            await engineWatch.race(server.tick());
+            if (onTickTimings) onTickTimings({ serverMs: performance.now() - start });
+            report.ticksRun++;
+        },
+    }));
+}
+
+function summarizePhase(steps) {
+    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs'];
+    const detail = Object.fromEntries(
+        fields
+            .filter((field) => steps.some((step) => Object.hasOwn(step, field)))
+            .map((field) => [field, summarizeSamples(steps.map((step) => step[field]))]),
+    );
+    return { ...summarizeSamples(steps.map((step) => step.stepMs)), detail };
+}
+
+/** Times only the call to advance the world. Checkpoints and validation stay outside the samples. */
+async function runSteps(world, count, steps, timing, checkpoint) {
+    for (let i = 0; i < count; i++) {
+        const tick = world.report.ticksRun;
+        timing.latest = null;
+        const start = performance.now();
+        await world.tick();
+        const stepMs = performance.now() - start;
+        if (world.report.ticksRun !== tick + 1) return 'TICK_COUNT';
+        if (world.report.errors.length) return 'BOT_ERROR';
+        if (world.report.frameworkWarnings.length) return 'OBSERVATION_ERROR';
+        if (timing.required && !timing.latest) return 'DETAILED_TIMING_UNAVAILABLE';
+        steps.push({ stepMs, ...timing.latest });
+        if ((i + 1) % 25 === 0) checkpoint();
+    }
+    return null;
+}
+
+function trackWindowsChildren(send) {
+    if (process.platform !== 'win32') return () => {};
+    // The parent can still clean up known server children if the worker exits
+    // before taskkill can discover its process tree, including during setup.
+    const fork = childProcess.fork;
+    childProcess.fork = (...args) => {
+        const child = fork(...args);
+        if (child.pid) {
+            const notify = (active) => send({ type: 'benchmark:child', pid: child.pid, active });
+            notify(true);
+            child.once('exit', () => notify(false));
+        }
+        return child;
+    };
+    return () => {
+        childProcess.fork = fork;
+    };
+}
+
+async function runWorker(options, send) {
+    const { frameworkRoot, mode, workload, bundlePath, warmup, ticks, metrics, timing: timingMode } = options;
+    const samples = { first: [], warmup: [], measured: [] };
+    const timing = { required: timingMode === 'detailed' };
+    const onTickTimings = timing.required
+        ? (latest) => {
+              timing.latest = latest;
+          }
+        : undefined;
+    const phases = {};
+    const start = performance.now();
+    const restoreFork = trackWindowsChildren(send);
+    let world;
+    let inputs;
+    let validation;
+    let stage = 'setup';
+    let status = 'error';
+    let error = null;
+    let failedStepTicks = 0;
+    const progress = () => ({
+        inputs,
+        stage,
+        completedTicks: world?.report.ticksRun ?? 0,
+        failedStepTicks,
+        phases: {
+            ...phases,
+            ...Object.fromEntries(Object.entries(samples).map(([name, steps]) => [name, summarizePhase(steps)])),
+        },
+    });
+    const checkpoint = () => send({ type: 'benchmark:checkpoint', result: progress() });
+
+    try {
+        const load = buildWorkload({ workload, bundlePath, frameworkRoot });
+        inputs = { ...load.inputs, metrics };
+        const worldOptions = {
+            ...load.worldOptions,
+            cacheDir: path.resolve('cache'),
+            distDir: process.cwd(),
+            roomFixturesDir: process.cwd(),
+            memoryFixturesDir: process.cwd(),
+            metrics,
+            profiling: false,
+        };
+        if (mode === 'viewer') {
+            const { createBenchmarkInterceptor } = require('./viewer');
+            worldOptions.tickInterceptor = createBenchmarkInterceptor({ frameworkRoot });
+        }
+        if (mode === 'engine') {
+            world = await openEngineWorld(frameworkRoot, worldOptions, onTickTimings);
+        } else {
+            const { createWorld, createWorldWithTimings } = require(
+                path.join(frameworkRoot, 'src/lib/orchestration/world'),
+            );
+            if (onTickTimings && !createWorldWithTimings) {
+                error = 'DETAILED_TIMING_UNAVAILABLE';
+            } else {
+                world = await (onTickTimings
+                    ? createWorldWithTimings(worldOptions, onTickTimings)
+                    : createWorld(worldOptions));
+            }
+        }
+        phases.setupMs = performance.now() - start;
+        if (!error) {
+            const startingGameTime = await load.readGameTime(world);
+            for (const [phase, count] of [
+                ['first', 1],
+                ['warmup', warmup],
+                ['measured', ticks],
+            ]) {
+                stage = phase;
+                checkpoint();
+                error = await runSteps(world, count, samples[phase], timing, checkpoint);
+                if (error) break;
+            }
+            if (error) {
+                status = 'invalid';
+            } else {
+                stage = 'validation';
+                checkpoint();
+                const validationStart = performance.now();
+                try {
+                    validation = await load.validate(world, 1 + warmup + ticks, startingGameTime);
+                    status = validation.valid ? 'ok' : 'invalid';
+                    if (!validation.valid) error = validation.error || 'GAME_STATE_INVALID';
+                } finally {
+                    phases.validationMs = performance.now() - validationStart;
+                }
+            }
+        }
+    } catch (failure) {
+        status = stage === 'validation' ? 'invalid' : 'error';
+        error = failure.code === 'ENGINE_CRASH' ? 'ENGINE_CRASH' : `${stage.toUpperCase()}_FAILED`;
+    } finally {
+        failedStepTicks =
+            (world?.report.ticksRun ?? 0) - Object.values(samples).reduce((sum, steps) => sum + steps.length, 0);
+        if (world) {
+            const teardownStart = performance.now();
+            send({ type: 'benchmark:checkpoint', result: { ...progress(), stage: 'teardown' } });
+            try {
+                await world.dispose();
+            } catch {
+                status = 'error';
+                error = 'TEARDOWN_FAILED';
+                stage = 'teardown';
+            } finally {
+                phases.teardownMs = performance.now() - teardownStart;
+            }
+        }
+        restoreFork();
+    }
+    return { ...progress(), stage: status === 'ok' ? 'complete' : stage, status, error, validation };
+}
+
+if (require.main === module) {
+    function send(message) {
+        if (process.connected) process.send(message, () => {});
+    }
+
+    process.once('message', async ({ type, options }) => {
+        if (type !== 'benchmark:start') {
+            process.exitCode = 1;
+            process.disconnect();
+            return;
+        }
+        const result = await runWorker(options, send);
+        if (process.connected) {
+            process.send({ type: 'benchmark:result', result }, () => process.disconnect());
+        }
+    });
+}
+
+module.exports = { runWorker, runSteps, summarizePhase };

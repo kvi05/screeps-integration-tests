@@ -1,0 +1,3485 @@
+{
+    "schemaVersion": 1,
+    "startedAt": "2026-12-29T19:14:43.217Z",
+    "host": {
+        "node": "v24.21.0",
+        "v8": "13.6.233.17-node.53",
+        "os": "win32",
+        "osRelease": "10.0.26300",
+        "arch": "x64",
+        "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+        "logicalCpus": 12
+    },
+    "revisions": {
+        "baseline": {
+            "revision": "079831c2494506a9d2a6bba5f18ca9db38cb4de2",
+            "trackedChanges": true,
+            "sourceSha256": "6f8a83a60164e2a5430b9d4df420acb1d5367215133f5da2a06730cf7f3bfe9a",
+            "sit": "3.1.1",
+            "dependencies": {
+                "@cool-andre/screeps-server-mockup": "1.5.2",
+                "screeps": "4.3.4",
+                "@screeps/engine": "4.3.4",
+                "@screeps/storage": "5.1.4",
+                "@screeps/common": "2.16.1",
+                "@screeps/driver": "5.3.0",
+                "isolated-vm": "6.1.2"
+            },
+            "runtimeSha256": "b63726ac30daf1a6f7e6a33bea1e9cf898b6fbd0607d4ce810cf1ff1d27dbddb"
+        }
+    },
+    "settings": {
+        "profile": "baseline",
+        "workloads": ["simple-1room", "simple-25rooms"],
+        "runsPerVariant": 5,
+        "warmupTicks": 50,
+        "measuredTicks": 500,
+        "timeoutMs": 300000,
+        "timing": "detailed",
+        "jobs": 1,
+        "scenariosPerRun": 1,
+        "localBundle": false,
+        "candidateCheckout": false,
+        "metricsEvery": 0
+    },
+    "plannedRuns": 20,
+    "interrupted": false,
+    "runs": [
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 1,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 387.3795,
+                "validationMs": 1.8192000000017288,
+                "teardownMs": 31.138100000000122,
+                "first": {
+                    "count": 1,
+                    "totalMs": 273.5584,
+                    "p50Ms": 273.5584,
+                    "p95Ms": 273.5584,
+                    "tps": 3.6555265712915412,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 273.47619999999995,
+                            "p50Ms": 273.47619999999995,
+                            "p95Ms": 273.47619999999995,
+                            "tps": 3.65662532973619
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 659.3486000000005,
+                    "p50Ms": 13.323149999999941,
+                    "p95Ms": 23.758385000000043,
+                    "tps": 75.83242005822105,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 659.1228999999993,
+                            "p50Ms": 13.320549999999969,
+                            "p95Ms": 23.754175000000014,
+                            "tps": 75.85838695636285
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 6978.852299999984,
+                    "p50Ms": 11.037650000000099,
+                    "p95Ms": 30.140350000000215,
+                    "tps": 71.64501819303457,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 6977.017700000004,
+                            "p50Ms": 11.034250000000043,
+                            "p95Ms": 30.134580000000096,
+                            "tps": 71.66385718069766
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 8429.7742
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 1,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 362.8774,
+                "validationMs": 2.476700000001074,
+                "teardownMs": 26.72270000000026,
+                "first": {
+                    "count": 1,
+                    "totalMs": 267.05310000000003,
+                    "p50Ms": 267.05310000000003,
+                    "p95Ms": 267.05310000000003,
+                    "tps": 3.7445736447170987,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 261.9908,
+                            "p50Ms": 261.9908,
+                            "p95Ms": 261.9908,
+                            "tps": 3.81692792265988
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 3.7992000000000417,
+                            "p50Ms": 3.7992000000000417,
+                            "p95Ms": 3.7992000000000417,
+                            "tps": 263.21330806485287
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 0.8242000000000189,
+                            "p50Ms": 0.8242000000000189,
+                            "p95Ms": 0.8242000000000189,
+                            "tps": 1213.2977432661696
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 601.7498999999998,
+                    "p50Ms": 10.700600000000009,
+                    "p95Ms": 20.69716999999991,
+                    "tps": 83.09099843639362,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 544.3656999999998,
+                            "p50Ms": 9.729800000000125,
+                            "p95Ms": 19.102725000000017,
+                            "tps": 91.85001920583905
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 39.031600000000026,
+                            "p50Ms": 0.6882000000000517,
+                            "p95Ms": 1.2087249999999925,
+                            "tps": 1281.0133327867668
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 17.45799999999906,
+                            "p50Ms": 0.28185000000007676,
+                            "p95Ms": 0.7762749999999865,
+                            "tps": 2864.016496735175
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 7481.101100000003,
+                    "p50Ms": 13.020150000000513,
+                    "p95Ms": 33.85846000000038,
+                    "tps": 66.8350812689859,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 6939.614899999994,
+                            "p50Ms": 11.915500000000065,
+                            "p95Ms": 32.14902999999978,
+                            "tps": 72.05010756432614
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 369.1736000000021,
+                            "p50Ms": 0.6247499999999491,
+                            "p95Ms": 1.3670250000000121,
+                            "tps": 1354.3763692745015
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 164.19599999999332,
+                            "p50Ms": 0.24014999999997144,
+                            "p95Ms": 0.6616949999998717,
+                            "tps": 3045.141172744892
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 8846.029700000001
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 2,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 381.4226,
+                "validationMs": 2.5204999999987194,
+                "teardownMs": 42.1262999999999,
+                "first": {
+                    "count": 1,
+                    "totalMs": 308.9474,
+                    "p50Ms": 308.9474,
+                    "p95Ms": 308.9474,
+                    "tps": 3.23679694342791,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 304.9603,
+                            "p50Ms": 304.9603,
+                            "p95Ms": 304.9603,
+                            "tps": 3.2791153471451855
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 2.745900000000006,
+                            "p50Ms": 2.745900000000006,
+                            "p95Ms": 2.745900000000006,
+                            "tps": 364.1793218981018
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 0.7998999999999796,
+                            "p50Ms": 0.7998999999999796,
+                            "p95Ms": 0.7998999999999796,
+                            "tps": 1250.1562695337236
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 788.8690999999993,
+                    "p50Ms": 13.415649999999971,
+                    "p95Ms": 30.669225000000026,
+                    "tps": 63.38187159314523,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 723.2059999999998,
+                            "p50Ms": 12.074399999999969,
+                            "p95Ms": 29.448639999999976,
+                            "tps": 69.13659455258946
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 44.56459999999936,
+                            "p50Ms": 0.8894999999999982,
+                            "p95Ms": 1.1610900000000413,
+                            "tps": 1121.9667628566333
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 19.998300000000313,
+                            "p50Ms": 0.37850000000008777,
+                            "p95Ms": 0.6119450000000142,
+                            "tps": 2500.2125180639964
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 7481.5886000000155,
+                    "p50Ms": 12.022200000000112,
+                    "p95Ms": 31.870900000000148,
+                    "tps": 66.83072629788799,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 6917.79410000001,
+                            "p50Ms": 10.934499999999844,
+                            "p95Ms": 30.62627000000045,
+                            "tps": 72.27737524017942
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 381.08429999998884,
+                            "p50Ms": 0.7513999999996486,
+                            "p95Ms": 1.3269349999997297,
+                            "tps": 1312.045654990286
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 173.69599999999764,
+                            "p50Ms": 0.32194999999956053,
+                            "p95Ms": 0.6393699999998261,
+                            "tps": 2878.5924834193465
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 9101.764599999999
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 2,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 582.8667,
+                "validationMs": 2.285300000001371,
+                "teardownMs": 46.05709999999999,
+                "first": {
+                    "count": 1,
+                    "totalMs": 614.0715000000001,
+                    "p50Ms": 614.0715000000001,
+                    "p95Ms": 614.0715000000001,
+                    "tps": 1.6284748600122294,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 613.9805000000001,
+                            "p50Ms": 613.9805000000001,
+                            "p95Ms": 613.9805000000001,
+                            "tps": 1.6287162214435147
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 914.6819000000005,
+                    "p50Ms": 16.253100000000018,
+                    "p95Ms": 29.15627500000001,
+                    "tps": 54.66381263256655,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 914.3167999999991,
+                            "p50Ms": 16.247749999999996,
+                            "p95Ms": 29.13057999999998,
+                            "tps": 54.68564068821665
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 6319.435499999996,
+                    "p50Ms": 11.452350000000479,
+                    "p95Ms": 19.918114999999304,
+                    "tps": 79.12099110751274,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 6316.324899999996,
+                            "p50Ms": 11.446650000000318,
+                            "p95Ms": 19.90949499999983,
+                            "tps": 79.15995581544583
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 8617.396300000004
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 3,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 505.8886,
+                "validationMs": 2.532000000000153,
+                "teardownMs": 37.962000000000444,
+                "first": {
+                    "count": 1,
+                    "totalMs": 385.94079999999997,
+                    "p50Ms": 385.94079999999997,
+                    "p95Ms": 385.94079999999997,
+                    "tps": 2.5910709621786556,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 385.8683,
+                            "p50Ms": 385.8683,
+                            "p95Ms": 385.8683,
+                            "tps": 2.5915577931641445
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 707.0128999999993,
+                    "p50Ms": 13.09089999999992,
+                    "p95Ms": 20.81765500000001,
+                    "tps": 70.72006748391728,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 706.7036999999992,
+                            "p50Ms": 13.085999999999899,
+                            "p95Ms": 20.809379999999937,
+                            "tps": 70.7510092277712
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 5912.515799999996,
+                    "p50Ms": 10.272200000000112,
+                    "p95Ms": 19.57932499999991,
+                    "tps": 84.56637020741668,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 5909.968100000005,
+                            "p50Ms": 10.267049999999927,
+                            "p95Ms": 19.575060000000057,
+                            "tps": 84.60282552117322
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 7672.500200000002
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 3,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 496.3483,
+                "validationMs": 2.6062999999994645,
+                "teardownMs": 43.46970000000056,
+                "first": {
+                    "count": 1,
+                    "totalMs": 306.9977,
+                    "p50Ms": 306.9977,
+                    "p95Ms": 306.9977,
+                    "tps": 3.257353393852788,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 303.24120000000005,
+                            "p50Ms": 303.24120000000005,
+                            "p95Ms": 303.24120000000005,
+                            "tps": 3.2977049292774194
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 2.622400000000084,
+                            "p50Ms": 2.622400000000084,
+                            "p95Ms": 2.622400000000084,
+                            "tps": 381.33007931664423
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 0.7104999999999109,
+                            "p50Ms": 0.7104999999999109,
+                            "p95Ms": 0.7104999999999109,
+                            "tps": 1407.4595355385297
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 655.7976999999993,
+                    "p50Ms": 12.594349999999963,
+                    "p95Ms": 17.398315000000004,
+                    "tps": 76.24302433509611,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 589.1745000000011,
+                            "p50Ms": 11.283149999999978,
+                            "p95Ms": 15.76486999999999,
+                            "tps": 84.86450109432758
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 45.46260000000041,
+                            "p50Ms": 0.8652000000000726,
+                            "p95Ms": 1.2506850000000156,
+                            "tps": 1099.8051145336947
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 20.056500000000483,
+                            "p50Ms": 0.36874999999997726,
+                            "p95Ms": 0.6051949999999863,
+                            "tps": 2492.9573953580534
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 6066.473199999995,
+                    "p50Ms": 10.606249999999818,
+                    "p95Ms": 21.198049999999927,
+                    "tps": 82.42021080716229,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 5552.633700000003,
+                            "p50Ms": 9.553650000000061,
+                            "p95Ms": 20.19348500000036,
+                            "tps": 90.04735896769127
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 347.71920000001137,
+                            "p50Ms": 0.6775499999989734,
+                            "p95Ms": 0.9562700000008019,
+                            "tps": 1437.9418795395354
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 157.32700000000068,
+                            "p50Ms": 0.29680000000007567,
+                            "p95Ms": 0.4531350000002019,
+                            "tps": 3178.094033446248
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 7695.198099999994
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 4,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 528.4644999999999,
+                "validationMs": 1.8734999999996944,
+                "teardownMs": 36.39460000000054,
+                "first": {
+                    "count": 1,
+                    "totalMs": 361.27060000000006,
+                    "p50Ms": 361.27060000000006,
+                    "p95Ms": 361.27060000000006,
+                    "tps": 2.7680082464501674,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 357.00559999999996,
+                            "p50Ms": 357.00559999999996,
+                            "p95Ms": 357.00559999999996,
+                            "tps": 2.8010765097242176
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 3.32000000000005,
+                            "p50Ms": 3.32000000000005,
+                            "p95Ms": 3.32000000000005,
+                            "tps": 301.2048192771039
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 0.5125000000000455,
+                            "p50Ms": 0.5125000000000455,
+                            "p95Ms": 0.5125000000000455,
+                            "tps": 1951.2195121949487
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 731.3731999999998,
+                    "p50Ms": 14.131700000000023,
+                    "p95Ms": 22.06386500000004,
+                    "tps": 68.36455041010528,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 658.2030000000003,
+                            "p50Ms": 12.706450000000018,
+                            "p95Ms": 19.736959999999954,
+                            "tps": 75.96440611786937
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 49.92289999999832,
+                            "p50Ms": 0.9213499999999613,
+                            "p95Ms": 1.4669849999999078,
+                            "tps": 1001.5443814362083
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 22.04330000000084,
+                            "p50Ms": 0.42230000000006385,
+                            "p95Ms": 0.6909400000000119,
+                            "tps": 2268.262918891368
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 5879.261700000008,
+                    "p50Ms": 10.190900000000283,
+                    "p95Ms": 20.304854999999744,
+                    "tps": 85.04469192109603,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 5401.54940000001,
+                            "p50Ms": 9.132500000000391,
+                            "p95Ms": 19.42628499999975,
+                            "tps": 92.56603299786522
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 324.4386000000168,
+                            "p50Ms": 0.6191499999999905,
+                            "p95Ms": 0.9733199999998187,
+                            "tps": 1541.1236517478935
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 144.62649999999667,
+                            "p50Ms": 0.269649999999956,
+                            "p95Ms": 0.4703949999998707,
+                            "tps": 3457.1810836880622
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 7660.120499999997
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 4,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 436.60850000000005,
+                "validationMs": 2.347000000000662,
+                "teardownMs": 50.68920000000071,
+                "first": {
+                    "count": 1,
+                    "totalMs": 262.8542,
+                    "p50Ms": 262.8542,
+                    "p95Ms": 262.8542,
+                    "tps": 3.8043904187188184,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 262.8049,
+                            "p50Ms": 262.8049,
+                            "p95Ms": 262.8049,
+                            "tps": 3.805104090524949
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 541.7302999999988,
+                    "p50Ms": 10.13069999999999,
+                    "p95Ms": 17.779729999999915,
+                    "tps": 92.29684955779676,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 541.4901000000002,
+                            "p50Ms": 10.117400000000089,
+                            "p95Ms": 17.76987,
+                            "tps": 92.33779158658668
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 5757.067399999996,
+                    "p50Ms": 9.98174999999992,
+                    "p95Ms": 18.99603499999984,
+                    "tps": 86.8497735496375,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 5754.6416999999965,
+                            "p50Ms": 9.977300000000014,
+                            "p95Ms": 18.992065000000107,
+                            "tps": 86.88638251795942
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 7164.74289999999
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 5,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 488.26660000000004,
+                "validationMs": 2.8253999999997177,
+                "teardownMs": 53.46309999999994,
+                "first": {
+                    "count": 1,
+                    "totalMs": 332.7101,
+                    "p50Ms": 332.7101,
+                    "p95Ms": 332.7101,
+                    "tps": 3.005619606979169,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 332.6377,
+                            "p50Ms": 332.6377,
+                            "p95Ms": 332.6377,
+                            "tps": 3.0062737927781487
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 624.360799999999,
+                    "p50Ms": 12.01679999999999,
+                    "p95Ms": 16.97777999999997,
+                    "tps": 80.08190136216123,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 624.0769000000012,
+                            "p50Ms": 12.012200000000007,
+                            "p95Ms": 16.97308999999999,
+                            "tps": 80.11833157099696
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 5747.887500000003,
+                    "p50Ms": 10.433999999999742,
+                    "p95Ms": 18.008934999999994,
+                    "tps": 86.98848055046307,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 5744.994500000003,
+                            "p50Ms": 10.42764999999963,
+                            "p95Ms": 18.00498500000028,
+                            "tps": 87.03228523543403
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 7383.86589999999
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "workload": "simple-1room",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 5,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-1room",
+                "roomCount": 1,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 1,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 559.2388,
+                "validationMs": 2.4953000000004977,
+                "teardownMs": 35.033799999999246,
+                "first": {
+                    "count": 1,
+                    "totalMs": 808.6942000000001,
+                    "p50Ms": 808.6942000000001,
+                    "p95Ms": 808.6942000000001,
+                    "tps": 1.236561360276851,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 802.2170999999998,
+                            "p50Ms": 802.2170999999998,
+                            "p95Ms": 802.2170999999998,
+                            "tps": 1.2465453553657735
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 4.510099999999852,
+                            "p50Ms": 4.510099999999852,
+                            "p95Ms": 4.510099999999852,
+                            "tps": 221.72457373451425
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 1.2382000000000062,
+                            "p50Ms": 1.2382000000000062,
+                            "p95Ms": 1.2382000000000062,
+                            "tps": 807.6239702794338
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 1194.5463,
+                    "p50Ms": 22.0313000000001,
+                    "p95Ms": 37.980389999999986,
+                    "tps": 41.85689579382566,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 1071.7999999999988,
+                            "p50Ms": 19.8141499999997,
+                            "p95Ms": 34.15240000000004,
+                            "tps": 46.6504944952417
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 87.57829999999899,
+                            "p50Ms": 1.3495999999996684,
+                            "p95Ms": 3.9458450000000367,
+                            "tps": 570.9176816631583
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 33.45370000000162,
+                            "p50Ms": 0.5520500000000084,
+                            "p95Ms": 1.3320500000001174,
+                            "tps": 1494.6029886080637
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 6746.917399999995,
+                    "p50Ms": 12.315200000000004,
+                    "p95Ms": 20.644844999999524,
+                    "tps": 74.10791778775895,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 6097.015599999993,
+                            "p50Ms": 11.064450000000306,
+                            "p95Ms": 18.996760000000226,
+                            "tps": 82.00733486724235
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 441.4322999999981,
+                            "p50Ms": 0.8308499999998276,
+                            "p95Ms": 1.2194299999996014,
+                            "tps": 1132.676516874733
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 196.9894999999956,
+                            "p50Ms": 0.36684999999988577,
+                            "p95Ms": 0.5681300000010651,
+                            "tps": 2538.2063510999888
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 1,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "dfe2b1912d2c54dbabb163ec51787ff23a37d4f6070246abf9ea82ceb4faf05a"
+            },
+            "wallMs": 9487.665100000013
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 1,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 622.8243,
+                "validationMs": 14.807300000000396,
+                "teardownMs": 78.65209999999206,
+                "first": {
+                    "count": 1,
+                    "totalMs": 474.6400000000001,
+                    "p50Ms": 474.6400000000001,
+                    "p95Ms": 474.6400000000001,
+                    "tps": 2.1068599359514577,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 474.5335,
+                            "p50Ms": 474.5335,
+                            "p95Ms": 474.5335,
+                            "tps": 2.1073327805097004
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 8154.2518999999975,
+                    "p50Ms": 168.85350000000017,
+                    "p95Ms": 227.1941849999995,
+                    "tps": 6.131770346707098,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 8153.9051999999965,
+                            "p50Ms": 168.84810000000016,
+                            "p95Ms": 227.18866999999997,
+                            "tps": 6.132031066537298
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 84821.58950000013,
+                    "p50Ms": 161.1355500000027,
+                    "p95Ms": 245.40490999999415,
+                    "tps": 5.8947256582594365,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 84818.61560000002,
+                            "p50Ms": 161.13214999999764,
+                            "p95Ms": 245.4016399999949,
+                            "tps": 5.894932338414633
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 94304.1909
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 1,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 1221.3544,
+                "validationMs": 9.760600000008708,
+                "teardownMs": 46.80449999999837,
+                "first": {
+                    "count": 1,
+                    "totalMs": 678.415,
+                    "p50Ms": 678.415,
+                    "p95Ms": 678.415,
+                    "tps": 1.4740240118511532,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 631.2485000000001,
+                            "p50Ms": 631.2485000000001,
+                            "p95Ms": 631.2485000000001,
+                            "tps": 1.5841621801873584
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 38.91100000000006,
+                            "p50Ms": 38.91100000000006,
+                            "p95Ms": 38.91100000000006,
+                            "tps": 25.699673614145063
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 7.582099999999855,
+                            "p50Ms": 7.582099999999855,
+                            "p95Ms": 7.582099999999855,
+                            "tps": 131.88958204191704
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 8249.408500000001,
+                    "p50Ms": 157.36505000000034,
+                    "p95Ms": 253.01003500000022,
+                    "tps": 6.061040618851641,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 6745.779100000003,
+                            "p50Ms": 129.16245000000026,
+                            "p95Ms": 216.67230500000056,
+                            "tps": 7.412042294714331
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 1185.6624000000004,
+                            "p50Ms": 23.275200000000723,
+                            "p95Ms": 29.933949999999502,
+                            "tps": 42.170520040105835
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 316.0269999999982,
+                            "p50Ms": 5.724550000000363,
+                            "p95Ms": 8.623544999999986,
+                            "tps": 158.21432978827846
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 105136.3182999999,
+                    "p50Ms": 213.40750000000116,
+                    "p95Ms": 277.8500099999983,
+                    "tps": 4.755730541878795,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 94162.60089999999,
+                            "p50Ms": 192.43670000000202,
+                            "p95Ms": 255.24422000000231,
+                            "tps": 5.309963777774112
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 8693.519399999992,
+                            "p50Ms": 16.330549999995128,
+                            "p95Ms": 24.907974999998988,
+                            "tps": 57.514106427369384
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 2266.72839999996,
+                            "p50Ms": 4.284250000004249,
+                            "p95Ms": 6.494245000002137,
+                            "tps": 220.58222767227377
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 115522.05510000003
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 2,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 553.6427,
+                "validationMs": 7.921200000011595,
+                "teardownMs": 38.65109999998822,
+                "first": {
+                    "count": 1,
+                    "totalMs": 427.66330000000005,
+                    "p50Ms": 427.66330000000005,
+                    "p95Ms": 427.66330000000005,
+                    "tps": 2.338288087848548,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 394.3216,
+                            "p50Ms": 394.3216,
+                            "p95Ms": 394.3216,
+                            "tps": 2.5360010712068526
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 26.90210000000002,
+                            "p50Ms": 26.90210000000002,
+                            "p95Ms": 26.90210000000002,
+                            "tps": 37.17181930035199
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 5.918999999999983,
+                            "p50Ms": 5.918999999999983,
+                            "p95Ms": 5.918999999999983,
+                            "tps": 168.94745734076753
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 9510.719099999998,
+                    "p50Ms": 189.1214500000001,
+                    "p95Ms": 265.19299999999976,
+                    "tps": 5.257226028261103,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 8201.669000000007,
+                            "p50Ms": 160.85000000000014,
+                            "p95Ms": 242.2580799999998,
+                            "tps": 6.096320151422833
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 1047.7308000000019,
+                            "p50Ms": 20.725149999999758,
+                            "p95Ms": 27.624390000000695,
+                            "tps": 47.72218207195962
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 259.72259999999983,
+                            "p50Ms": 5.150100000000066,
+                            "p95Ms": 6.638845000000219,
+                            "tps": 192.51308896491886
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 124913.51049999987,
+                    "p50Ms": 249.2557500000039,
+                    "p95Ms": 343.40164500000316,
+                    "tps": 4.002769580316938,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 116147.8561000001,
+                            "p50Ms": 231.9291500000072,
+                            "p95Ms": 326.0561750000063,
+                            "tps": 4.304857763104243
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 6942.633000000118,
+                            "p50Ms": 13.213599999999133,
+                            "p95Ms": 18.269300000010844,
+                            "tps": 72.0187859562779
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 1813.1822999999713,
+                            "p50Ms": 3.4654000000009546,
+                            "p95Ms": 4.933590000018011,
+                            "tps": 275.7582621449635
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 135561.3821
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 2,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 450.5628,
+                "validationMs": 8.078800000002957,
+                "teardownMs": 32.71809999999823,
+                "first": {
+                    "count": 1,
+                    "totalMs": 374.27840000000003,
+                    "p50Ms": 374.27840000000003,
+                    "p95Ms": 374.27840000000003,
+                    "tps": 2.6718079376207653,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 374.2202,
+                            "p50Ms": 374.2202,
+                            "p95Ms": 374.2202,
+                            "tps": 2.6722234662907027
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 11490.664700000005,
+                    "p50Ms": 231.25875000000042,
+                    "p95Ms": 316.17824499999944,
+                    "tps": 4.3513583683283334,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 11490.416599999999,
+                            "p50Ms": 231.25455000000034,
+                            "p95Ms": 316.17467500000043,
+                            "tps": 4.351452322451042
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 117559.49239999993,
+                    "p50Ms": 233.84969999999885,
+                    "p95Ms": 327.9907449999964,
+                    "tps": 4.253165693321761,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 117557.51119999988,
+                            "p50Ms": 233.845150000001,
+                            "p95Ms": 327.98603999999864,
+                            "tps": 4.253237372041273
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 129998.75540000002
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 3,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 476.30219999999997,
+                "validationMs": 9.089799999987008,
+                "teardownMs": 49.392500000001746,
+                "first": {
+                    "count": 1,
+                    "totalMs": 438.6766,
+                    "p50Ms": 438.6766,
+                    "p95Ms": 438.6766,
+                    "tps": 2.2795836386075754,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 438.61249999999995,
+                            "p50Ms": 438.61249999999995,
+                            "p95Ms": 438.61249999999995,
+                            "tps": 2.2799167830374194
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 9494.563200000002,
+                    "p50Ms": 191.99419999999998,
+                    "p95Ms": 252.41638,
+                    "tps": 5.266171697082388,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 9494.275599999997,
+                            "p50Ms": 191.98714999999993,
+                            "p95Ms": 252.41306500000056,
+                            "tps": 5.266331219624593
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 101454.45900000003,
+                    "p50Ms": 201.6079499999978,
+                    "p95Ms": 278.11684000000525,
+                    "tps": 4.928319611856585,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 101452.38749999998,
+                            "p50Ms": 201.60459999999875,
+                            "p95Ms": 278.11371000000355,
+                            "tps": 4.928420240479802
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 112014.59880000004
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 3,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 542.5453,
+                "validationMs": 8.23059999999532,
+                "teardownMs": 437.62859999999637,
+                "first": {
+                    "count": 1,
+                    "totalMs": 402.2867,
+                    "p50Ms": 402.2867,
+                    "p95Ms": 402.2867,
+                    "tps": 2.4857893636553237,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 372.2106,
+                            "p50Ms": 372.2106,
+                            "p95Ms": 372.2106,
+                            "tps": 2.6866510518507534
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 24.88740000000007,
+                            "p50Ms": 24.88740000000007,
+                            "p95Ms": 24.88740000000007,
+                            "tps": 40.180975111903905
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 4.612100000000055,
+                            "p50Ms": 4.612100000000055,
+                            "p95Ms": 4.612100000000055,
+                            "tps": 216.82097092430521
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 10690.9648,
+                    "p50Ms": 216.64964999999984,
+                    "p95Ms": 287.6356949999998,
+                    "tps": 4.676846377793705,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 9592.0418,
+                            "p50Ms": 194.67070000000012,
+                            "p95Ms": 267.04499499999963,
+                            "tps": 5.212654515329572
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 875.9504999999986,
+                            "p50Ms": 16.819450000000074,
+                            "p95Ms": 21.74522000000022,
+                            "tps": 57.08085102982427
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 221.45250000000374,
+                            "p50Ms": 4.431750000000193,
+                            "p95Ms": 5.714039999999931,
+                            "tps": 225.78205258463623
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 115691.80129999979,
+                    "p50Ms": 231.7965499999973,
+                    "p95Ms": 308.48983500000173,
+                    "tps": 4.321827427541323,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 105181.13340000004,
+                            "p50Ms": 211.54754999999932,
+                            "p95Ms": 286.25232999999787,
+                            "tps": 4.753704241791331
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 8330.258799999918,
+                            "p50Ms": 16.103900000001886,
+                            "p95Ms": 21.72867999999871,
+                            "tps": 60.02214481019544
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 2168.18390000006,
+                            "p50Ms": 4.1458999999958905,
+                            "p95Ms": 6.263184999997611,
+                            "tps": 230.6077450349051
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 127906.14379999996
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 4,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 619.6568,
+                "validationMs": 7.8521999999939,
+                "teardownMs": 38.777799999996205,
+                "first": {
+                    "count": 1,
+                    "totalMs": 548.6530000000001,
+                    "p50Ms": 548.6530000000001,
+                    "p95Ms": 548.6530000000001,
+                    "tps": 1.8226456430567222,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 514.0333,
+                            "p50Ms": 514.0333,
+                            "p95Ms": 514.0333,
+                            "tps": 1.9453992572076555
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 28.884999999999877,
+                            "p50Ms": 28.884999999999877,
+                            "p95Ms": 28.884999999999877,
+                            "tps": 34.62004500605865
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 5.048800000000028,
+                            "p50Ms": 5.048800000000028,
+                            "p95Ms": 5.048800000000028,
+                            "tps": 198.0668673744245
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 10544.8198,
+                    "p50Ms": 209.5501999999999,
+                    "p95Ms": 271.52950499999935,
+                    "tps": 4.7416647176844124,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 9301.8866,
+                            "p50Ms": 186.90989999999988,
+                            "p95Ms": 250.3318049999997,
+                            "tps": 5.375253660907886
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 995.0918000000036,
+                            "p50Ms": 19.478899999999612,
+                            "p95Ms": 25.78339999999964,
+                            "tps": 50.24662046255413
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 246.19300000000044,
+                            "p50Ms": 5.073100000000068,
+                            "p95Ms": 6.625674999999956,
+                            "tps": 203.09269556811083
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 113304.68450000003,
+                    "p50Ms": 226.394650000002,
+                    "p95Ms": 307.6710449999999,
+                    "tps": 4.412880210614768,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 104268.3925000001,
+                            "p50Ms": 206.36380000000008,
+                            "p95Ms": 290.5743749999992,
+                            "tps": 4.795317046822214
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 7207.866500000178,
+                            "p50Ms": 14.018299999999726,
+                            "p95Ms": 19.78942999999853,
+                            "tps": 69.36865437227335
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 1819.3532999999952,
+                            "p50Ms": 3.371400000010908,
+                            "p95Ms": 5.746024999998917,
+                            "tps": 274.8229274654908
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 125168.79819999996
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 4,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 397.8082,
+                "validationMs": 5.662000000011176,
+                "teardownMs": 34.76929999999993,
+                "first": {
+                    "count": 1,
+                    "totalMs": 386.1686,
+                    "p50Ms": 386.1686,
+                    "p95Ms": 386.1686,
+                    "tps": 2.589542495169208,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 386.0989,
+                            "p50Ms": 386.0989,
+                            "p95Ms": 386.0989,
+                            "tps": 2.59000996894837
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 10082.674000000003,
+                    "p50Ms": 194.82030000000026,
+                    "p95Ms": 286.7658449999993,
+                    "tps": 4.959001947300884,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 10082.363999999994,
+                            "p50Ms": 194.81249999999983,
+                            "p95Ms": 286.7621650000003,
+                            "tps": 4.959154420530743
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 115953.91729999997,
+                    "p50Ms": 232.89155000000028,
+                    "p95Ms": 310.69621000000035,
+                    "tps": 4.312057855763361,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 115952.24209999994,
+                            "p50Ms": 232.8889499999932,
+                            "p95Ms": 310.6936999999998,
+                            "tps": 4.312120153474809
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 126939.5804000001
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "engine",
+            "mode": "engine",
+            "pair": 5,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 408.038,
+                "validationMs": 8.099399999991874,
+                "teardownMs": 36.20990000000165,
+                "first": {
+                    "count": 1,
+                    "totalMs": 365.2317,
+                    "p50Ms": 365.2317,
+                    "p95Ms": 365.2317,
+                    "tps": 2.7379879676380776,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 365.17170000000004,
+                            "p50Ms": 365.17170000000004,
+                            "p95Ms": 365.17170000000004,
+                            "tps": 2.73843783622882
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 9844.252399999994,
+                    "p50Ms": 197.13525000000027,
+                    "p95Ms": 266.3978700000004,
+                    "tps": 5.079105854701575,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 9843.993000000002,
+                            "p50Ms": 197.13094999999987,
+                            "p95Ms": 266.3936499999998,
+                            "tps": 5.079239694705186
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 108159.4466000002,
+                    "p50Ms": 218.15624999999272,
+                    "p95Ms": 295.7109149999986,
+                    "tps": 4.622804717641733,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 108157.62889999998,
+                            "p50Ms": 218.15235000000393,
+                            "p95Ms": 295.70810500000016,
+                            "tps": 4.622882408621294
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 118900.9395000001
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "workload": "simple-25rooms",
+            "variant": "sit",
+            "mode": "headless",
+            "pair": 5,
+            "scenario": 1,
+            "expectedTicks": 551,
+            "inputs": {
+                "workload": "simple-25rooms",
+                "roomCount": 25,
+                "botCount": 1,
+                "dense": false,
+                "bundleBytes": 86,
+                "syntheticPayloadBytes": null,
+                "localBundle": false,
+                "objectCounts": {
+                    "rooms": 25,
+                    "structuresPerRoom": 1,
+                    "creepsPerRoom": 0,
+                    "sourcesPerRoom": 2
+                },
+                "metrics": {
+                    "rooms": false,
+                    "bots": false,
+                    "every": 0
+                }
+            },
+            "stage": "complete",
+            "completedTicks": 551,
+            "failedStepTicks": 0,
+            "phases": {
+                "setupMs": 540.5021999999999,
+                "validationMs": 8.013299999991432,
+                "teardownMs": 35.9832000000024,
+                "first": {
+                    "count": 1,
+                    "totalMs": 428.9909,
+                    "p50Ms": 428.9909,
+                    "p95Ms": 428.9909,
+                    "tps": 2.331051777555188,
+                    "detail": {
+                        "serverMs": {
+                            "count": 1,
+                            "totalMs": 394.4738,
+                            "p50Ms": 394.4738,
+                            "p95Ms": 394.4738,
+                            "tps": 2.535022604796567
+                        },
+                        "observationsMs": {
+                            "count": 1,
+                            "totalMs": 28.92999999999995,
+                            "p50Ms": 28.92999999999995,
+                            "p95Ms": 28.92999999999995,
+                            "tps": 34.56619426201181
+                        },
+                        "finalizeMs": {
+                            "count": 1,
+                            "totalMs": 4.986099999999965,
+                            "p50Ms": 4.986099999999965,
+                            "p95Ms": 4.986099999999965,
+                            "tps": 200.55754998897075
+                        }
+                    }
+                },
+                "warmup": {
+                    "count": 50,
+                    "totalMs": 10329.303000000005,
+                    "p50Ms": 200.8945000000001,
+                    "p95Ms": 294.8335750000004,
+                    "tps": 4.8405976666576604,
+                    "detail": {
+                        "serverMs": {
+                            "count": 50,
+                            "totalMs": 9367.378200000005,
+                            "p50Ms": 181.87694999999985,
+                            "p95Ms": 275.7678250000004,
+                            "tps": 5.337672818633497
+                        },
+                        "observationsMs": {
+                            "count": 50,
+                            "totalMs": 764.9766999999988,
+                            "p50Ms": 15.153050000000349,
+                            "p95Ms": 20.521850000000427,
+                            "tps": 65.36146787215883
+                        },
+                        "finalizeMs": {
+                            "count": 50,
+                            "totalMs": 195.70020000000363,
+                            "p50Ms": 3.901750000000334,
+                            "p95Ms": 5.088940000000024,
+                            "tps": 255.49284057961654
+                        }
+                    }
+                },
+                "measured": {
+                    "count": 500,
+                    "totalMs": 116645.57440000001,
+                    "p50Ms": 232.36900000000242,
+                    "p95Ms": 312.1228300000006,
+                    "tps": 4.286489243778802,
+                    "detail": {
+                        "serverMs": {
+                            "count": 500,
+                            "totalMs": 108329.98240000015,
+                            "p50Ms": 216.69280000000072,
+                            "p95Ms": 298.73296999998786,
+                            "tps": 4.61552738145741
+                        },
+                        "observationsMs": {
+                            "count": 500,
+                            "totalMs": 6596.007599999692,
+                            "p50Ms": 12.74785000000702,
+                            "p95Ms": 19.466499999997904,
+                            "tps": 75.80342994147298
+                        },
+                        "finalizeMs": {
+                            "count": 500,
+                            "totalMs": 1710.5912000001645,
+                            "p50Ms": 3.244700000002922,
+                            "p95Ms": 5.481484999999338,
+                            "tps": 292.2966048229126
+                        }
+                    }
+                }
+            },
+            "status": "ok",
+            "error": null,
+            "validation": {
+                "valid": true,
+                "completedTicks": 551,
+                "activeRooms": 25,
+                "gameTimeChecked": true,
+                "memoryTickChecked": true,
+                "eventCount": 0,
+                "gameStateSha256": "e1fd6dd71104c69b96c43356d2a638cb2c15326997356130bc9584415cd188d3"
+            },
+            "wallMs": 128081.35220000008
+        }
+    ],
+    "summaries": [
+        {
+            "profile": "baseline/simple-1room",
+            "variant": "engine",
+            "runCount": 5,
+            "statusCounts": {
+                "ok": 5,
+                "invalid": 0,
+                "error": 0,
+                "timeout": 0,
+                "interrupted": 0
+            },
+            "usedSampleCount": 2500,
+            "throughputTps": [
+                71.64501819303457, 79.12099110751274, 84.56637020741668, 86.8497735496375, 86.98848055046307
+            ],
+            "throughput": {
+                "count": 5,
+                "min": 71.64501819303457,
+                "max": 86.98848055046307,
+                "mean": 81.83412672161292,
+                "p50": 84.56637020741668,
+                "p95": 86.96073915029795
+            }
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "variant": "sit",
+            "runCount": 5,
+            "statusCounts": {
+                "ok": 5,
+                "invalid": 0,
+                "error": 0,
+                "timeout": 0,
+                "interrupted": 0
+            },
+            "usedSampleCount": 2500,
+            "throughputTps": [
+                66.8350812689859, 66.83072629788799, 82.42021080716229, 85.04469192109603, 74.10791778775895
+            ],
+            "throughput": {
+                "count": 5,
+                "min": 66.83072629788799,
+                "max": 85.04469192109603,
+                "mean": 75.04772561657823,
+                "p50": 74.10791778775895,
+                "p95": 84.51979569830928
+            }
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "variant": "engine",
+            "runCount": 5,
+            "statusCounts": {
+                "ok": 5,
+                "invalid": 0,
+                "error": 0,
+                "timeout": 0,
+                "interrupted": 0
+            },
+            "usedSampleCount": 2500,
+            "throughputTps": [
+                5.8947256582594365, 4.253165693321761, 4.928319611856585, 4.312057855763361, 4.622804717641733
+            ],
+            "throughput": {
+                "count": 5,
+                "min": 4.253165693321761,
+                "max": 5.8947256582594365,
+                "mean": 4.8022147073685755,
+                "p50": 4.622804717641733,
+                "p95": 5.701444448978866
+            }
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "variant": "sit",
+            "runCount": 5,
+            "statusCounts": {
+                "ok": 5,
+                "invalid": 0,
+                "error": 0,
+                "timeout": 0,
+                "interrupted": 0
+            },
+            "usedSampleCount": 2500,
+            "throughputTps": [
+                4.755730541878795, 4.002769580316938, 4.321827427541323, 4.412880210614768, 4.286489243778802
+            ],
+            "throughput": {
+                "count": 5,
+                "min": 4.002769580316938,
+                "max": 4.755730541878795,
+                "mean": 4.3559394008261245,
+                "p50": 4.321827427541323,
+                "p95": 4.68716047562599
+            }
+        }
+    ],
+    "comparisons": [
+        {
+            "profile": "baseline/simple-1room",
+            "baselineVariant": "engine",
+            "candidateVariant": "sit",
+            "usedPairCount": 5,
+            "pairs": [
+                {
+                    "pair": "1",
+                    "baselineTps": 71.64501819303457,
+                    "candidateTps": 66.8350812689859,
+                    "absoluteTps": -4.809936924048671,
+                    "relativePercent": -6.7135678730503825
+                },
+                {
+                    "pair": "2",
+                    "baselineTps": 79.12099110751274,
+                    "candidateTps": 66.83072629788799,
+                    "absoluteTps": -12.290264809624745,
+                    "relativePercent": -15.533507148468662
+                },
+                {
+                    "pair": "3",
+                    "baselineTps": 84.56637020741668,
+                    "candidateTps": 82.42021080716229,
+                    "absoluteTps": -2.1461594002543904,
+                    "relativePercent": -2.5378402726645195
+                },
+                {
+                    "pair": "4",
+                    "baselineTps": 86.8497735496375,
+                    "candidateTps": 85.04469192109603,
+                    "absoluteTps": -1.8050816285414726,
+                    "relativePercent": -2.0783953196030027
+                },
+                {
+                    "pair": "5",
+                    "baselineTps": 86.98848055046307,
+                    "candidateTps": 74.10791778775895,
+                    "absoluteTps": -12.880562762704116,
+                    "relativePercent": -14.807205139342496
+                }
+            ],
+            "absoluteTps": {
+                "count": 5,
+                "min": -12.880562762704116,
+                "max": -1.8050816285414726,
+                "mean": -6.786401105034679,
+                "p50": -4.809936924048671,
+                "p95": -1.8732971828840563
+            },
+            "relativePercent": {
+                "count": 5,
+                "min": -15.533507148468662,
+                "max": -2.0783953196030027,
+                "mean": -8.334103150625811,
+                "p50": -6.7135678730503825,
+                "p95": -2.170284310215306
+            },
+            "latency": {
+                "measuredP50Ms": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 11.037650000000099,
+                            "candidateMs": 13.020150000000513,
+                            "absoluteMs": 1.9825000000004138,
+                            "relativePercent": 17.961250809732107
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 11.452350000000479,
+                            "candidateMs": 12.022200000000112,
+                            "absoluteMs": 0.5698499999996329,
+                            "relativePercent": 4.97583465401956
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 10.272200000000112,
+                            "candidateMs": 10.606249999999818,
+                            "absoluteMs": 0.3340499999997064,
+                            "relativePercent": 3.2519810751319365
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 9.98174999999992,
+                            "candidateMs": 10.190900000000283,
+                            "absoluteMs": 0.20915000000036343,
+                            "relativePercent": 2.095323966242043
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 10.433999999999742,
+                            "candidateMs": 12.315200000000004,
+                            "absoluteMs": 1.8812000000002627,
+                            "relativePercent": 18.029518880585673
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": 0.20915000000036343,
+                        "max": 1.9825000000004138,
+                        "mean": 0.9953500000000759,
+                        "p50": 0.5698499999996329,
+                        "p95": 1.9622400000003837
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": 2.095323966242043,
+                        "max": 18.029518880585673,
+                        "mean": 9.262781877142263,
+                        "p50": 4.97583465401956,
+                        "p95": 18.01586526641496
+                    }
+                },
+                "measuredP95Ms": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 30.140350000000215,
+                            "candidateMs": 33.85846000000038,
+                            "absoluteMs": 3.718110000000163,
+                            "relativePercent": 12.33598813550651
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 19.918114999999304,
+                            "candidateMs": 31.870900000000148,
+                            "absoluteMs": 11.952785000000844,
+                            "relativePercent": 60.009619384169945
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 19.57932499999991,
+                            "candidateMs": 21.198049999999927,
+                            "absoluteMs": 1.618725000000019,
+                            "relativePercent": 8.267521990671419
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 18.99603499999984,
+                            "candidateMs": 20.304854999999744,
+                            "absoluteMs": 1.3088199999999048,
+                            "relativePercent": 6.889964142516666
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 18.008934999999994,
+                            "candidateMs": 20.644844999999524,
+                            "absoluteMs": 2.63590999999953,
+                            "relativePercent": 14.636678959636043
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": 1.3088199999999048,
+                        "max": 11.952785000000844,
+                        "mean": 4.246870000000092,
+                        "p50": 2.63590999999953,
+                        "p95": 10.305850000000707
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": 6.889964142516666,
+                        "max": 60.009619384169945,
+                        "mean": 20.42795452250012,
+                        "p50": 12.33598813550651,
+                        "p95": 50.93503129926316
+                    }
+                },
+                "firstTickMs": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 273.5584,
+                            "candidateMs": 267.05310000000003,
+                            "absoluteMs": -6.505299999999977,
+                            "relativePercent": -2.378029700422278
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 614.0715000000001,
+                            "candidateMs": 308.9474,
+                            "absoluteMs": -305.1241000000001,
+                            "relativePercent": -49.68869260338577
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 385.94079999999997,
+                            "candidateMs": 306.9977,
+                            "absoluteMs": -78.94309999999996,
+                            "relativePercent": -20.454717407436572
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 262.8542,
+                            "candidateMs": 361.27060000000006,
+                            "absoluteMs": 98.41640000000007,
+                            "relativePercent": 37.4414409204799
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 332.7101,
+                            "candidateMs": 808.6942000000001,
+                            "absoluteMs": 475.9841000000001,
+                            "relativePercent": 143.06271435703337
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": -305.1241000000001,
+                        "max": 475.9841000000001,
+                        "mean": 36.76560000000003,
+                        "p50": -6.505299999999977,
+                        "p95": 400.47056000000003
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": -49.68869260338577,
+                        "max": 143.06271435703337,
+                        "mean": 21.596543113253734,
+                        "p50": -2.378029700422278,
+                        "p95": 121.93845966972268
+                    }
+                },
+                "setupMs": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 387.3795,
+                            "candidateMs": 362.8774,
+                            "absoluteMs": -24.502099999999984,
+                            "relativePercent": -6.325089479438118
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 582.8667,
+                            "candidateMs": 381.4226,
+                            "absoluteMs": -201.44410000000005,
+                            "relativePercent": -34.56092104764264
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 505.8886,
+                            "candidateMs": 496.3483,
+                            "absoluteMs": -9.540300000000002,
+                            "relativePercent": -1.8858499677597007
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 436.60850000000005,
+                            "candidateMs": 528.4644999999999,
+                            "absoluteMs": 91.85599999999988,
+                            "relativePercent": 21.03852765120236
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 488.26660000000004,
+                            "candidateMs": 559.2388,
+                            "absoluteMs": 70.97219999999993,
+                            "relativePercent": 14.535542672793905
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": -201.44410000000005,
+                        "max": 91.85599999999988,
+                        "mean": -14.531660000000045,
+                        "p50": -9.540300000000002,
+                        "p95": 87.67923999999988
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": -34.56092104764264,
+                        "max": 21.03852765120236,
+                        "mean": -1.4395580341688388,
+                        "p50": -1.8858499677597007,
+                        "p95": 19.73793065552067
+                    }
+                }
+            }
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "baselineVariant": "engine",
+            "candidateVariant": "sit",
+            "usedPairCount": 5,
+            "pairs": [
+                {
+                    "pair": "1",
+                    "baselineTps": 5.8947256582594365,
+                    "candidateTps": 4.755730541878795,
+                    "absoluteTps": -1.1389951163806415,
+                    "relativePercent": -19.32227524082873
+                },
+                {
+                    "pair": "2",
+                    "baselineTps": 4.253165693321761,
+                    "candidateTps": 4.002769580316938,
+                    "absoluteTps": -0.2503961130048227,
+                    "relativePercent": -5.887287988755995
+                },
+                {
+                    "pair": "3",
+                    "baselineTps": 4.928319611856585,
+                    "candidateTps": 4.321827427541323,
+                    "absoluteTps": -0.606492184315262,
+                    "relativePercent": -12.306267289486641
+                },
+                {
+                    "pair": "4",
+                    "baselineTps": 4.312057855763361,
+                    "candidateTps": 4.412880210614768,
+                    "absoluteTps": 0.10082235485140689,
+                    "relativePercent": 2.3381493992862574
+                },
+                {
+                    "pair": "5",
+                    "baselineTps": 4.622804717641733,
+                    "candidateTps": 4.286489243778802,
+                    "absoluteTps": -0.33631547386293104,
+                    "relativePercent": -7.275139107206289
+                }
+            ],
+            "absoluteTps": {
+                "count": 5,
+                "min": -1.1389951163806415,
+                "max": 0.10082235485140689,
+                "mean": -0.44627530654245007,
+                "p50": -0.33631547386293104,
+                "p95": 0.0305786612801609
+            },
+            "relativePercent": {
+                "count": 5,
+                "min": -19.32227524082873,
+                "max": 2.3381493992862574,
+                "mean": -8.490564045398278,
+                "p50": -7.275139107206289,
+                "p95": 0.6930619216778053
+            },
+            "latency": {
+                "measuredP50Ms": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 161.1355500000027,
+                            "candidateMs": 213.40750000000116,
+                            "absoluteMs": 52.27194999999847,
+                            "relativePercent": 32.43973784804011
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 233.84969999999885,
+                            "candidateMs": 249.2557500000039,
+                            "absoluteMs": 15.406050000005052,
+                            "relativePercent": 6.5880135830856865
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 201.6079499999978,
+                            "candidateMs": 231.7965499999973,
+                            "absoluteMs": 30.188599999999497,
+                            "relativePercent": 14.973913479106269
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 232.89155000000028,
+                            "candidateMs": 226.394650000002,
+                            "absoluteMs": -6.496899999998277,
+                            "relativePercent": -2.789667551269365
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 218.15624999999272,
+                            "candidateMs": 232.36900000000242,
+                            "absoluteMs": 14.212750000009692,
+                            "relativePercent": 6.51494055293404
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": -6.496899999998277,
+                        "max": 52.27194999999847,
+                        "mean": 21.116490000002887,
+                        "p50": 15.406050000005052,
+                        "p95": 47.85527999999867
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": -2.789667551269365,
+                        "max": 32.43973784804011,
+                        "mean": 11.545387582379348,
+                        "p50": 6.5880135830856865,
+                        "p95": 28.94657297425334
+                    }
+                },
+                "measuredP95Ms": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 245.40490999999415,
+                            "candidateMs": 277.8500099999983,
+                            "absoluteMs": 32.445100000004146,
+                            "relativePercent": 13.221047614737994
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 327.9907449999964,
+                            "candidateMs": 343.40164500000316,
+                            "absoluteMs": 15.410900000006734,
+                            "relativePercent": 4.698577699199074
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 278.11684000000525,
+                            "candidateMs": 308.48983500000173,
+                            "absoluteMs": 30.37299499999648,
+                            "relativePercent": 10.92094782897573
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 310.69621000000035,
+                            "candidateMs": 307.6710449999999,
+                            "absoluteMs": -3.02516500000047,
+                            "relativePercent": -0.9736729649841775
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 295.7109149999986,
+                            "candidateMs": 312.1228300000006,
+                            "absoluteMs": 16.41191500000201,
+                            "relativePercent": 5.549986208659931
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": -3.02516500000047,
+                        "max": 32.445100000004146,
+                        "mean": 18.32314900000178,
+                        "p50": 16.41191500000201,
+                        "p95": 32.030679000002614
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": -0.9736729649841775,
+                        "max": 13.221047614737994,
+                        "mean": 6.68337727731771,
+                        "p50": 5.549986208659931,
+                        "p95": 12.761027657585542
+                    }
+                },
+                "firstTickMs": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 474.6400000000001,
+                            "candidateMs": 678.415,
+                            "absoluteMs": 203.77499999999986,
+                            "relativePercent": 42.9325383448508
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 374.27840000000003,
+                            "candidateMs": 427.66330000000005,
+                            "absoluteMs": 53.384900000000016,
+                            "relativePercent": 14.263419956909084
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 438.6766,
+                            "candidateMs": 402.2867,
+                            "absoluteMs": -36.38990000000001,
+                            "relativePercent": -8.295382065056584
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 386.1686,
+                            "candidateMs": 548.6530000000001,
+                            "absoluteMs": 162.4844000000001,
+                            "relativePercent": 42.0760258602072
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 365.2317,
+                            "candidateMs": 428.9909,
+                            "absoluteMs": 63.75920000000002,
+                            "relativePercent": 17.457192242622977
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": -36.38990000000001,
+                        "max": 203.77499999999986,
+                        "mean": 89.40272,
+                        "p50": 63.75920000000002,
+                        "p95": 195.5168799999999
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": -8.295382065056584,
+                        "max": 42.9325383448508,
+                        "mean": 21.686758867906697,
+                        "p50": 17.457192242622977,
+                        "p95": 42.76123584792208
+                    }
+                },
+                "setupMs": {
+                    "usedPairCount": 5,
+                    "pairs": [
+                        {
+                            "pair": "1",
+                            "baselineMs": 622.8243,
+                            "candidateMs": 1221.3544,
+                            "absoluteMs": 598.5301,
+                            "relativePercent": 96.09934936706868
+                        },
+                        {
+                            "pair": "2",
+                            "baselineMs": 450.5628,
+                            "candidateMs": 553.6427,
+                            "absoluteMs": 103.07990000000001,
+                            "relativePercent": 22.878031652857274
+                        },
+                        {
+                            "pair": "3",
+                            "baselineMs": 476.30219999999997,
+                            "candidateMs": 542.5453,
+                            "absoluteMs": 66.24310000000003,
+                            "relativePercent": 13.907787954790054
+                        },
+                        {
+                            "pair": "4",
+                            "baselineMs": 397.8082,
+                            "candidateMs": 619.6568,
+                            "absoluteMs": 221.84859999999998,
+                            "relativePercent": 55.76772927254893
+                        },
+                        {
+                            "pair": "5",
+                            "baselineMs": 408.038,
+                            "candidateMs": 540.5021999999999,
+                            "absoluteMs": 132.4641999999999,
+                            "relativePercent": 32.46369210710765
+                        }
+                    ],
+                    "absoluteMs": {
+                        "count": 5,
+                        "min": 66.24310000000003,
+                        "max": 598.5301,
+                        "mean": 224.43318,
+                        "p50": 132.4641999999999,
+                        "p95": 523.1937999999999
+                    },
+                    "relativePercent": {
+                        "count": 5,
+                        "min": 13.907787954790054,
+                        "max": 96.09934936706868,
+                        "mean": 44.22331807087452,
+                        "p50": 32.46369210710765,
+                        "p95": 88.03302534816473
+                    }
+                }
+            }
+        }
+    ],
+    "suites": [],
+    "phaseSummaries": [
+        {
+            "profile": "baseline/simple-1room",
+            "variant": "engine",
+            "phases": {
+                "first": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 262.8542,
+                        "max": 614.0715000000001,
+                        "mean": 373.82700000000006,
+                        "p50": 332.7101,
+                        "p95": 568.44536
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 262.8542,
+                        "max": 614.0715000000001,
+                        "mean": 373.82700000000006,
+                        "p50": 332.7101,
+                        "p95": 568.44536
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 262.8542,
+                        "max": 614.0715000000001,
+                        "mean": 373.82700000000006,
+                        "p50": 332.7101,
+                        "p95": 568.44536
+                    }
+                },
+                "warmup": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 541.7302999999988,
+                        "max": 914.6819000000005,
+                        "mean": 689.4268999999997,
+                        "p50": 659.3486000000005,
+                        "p95": 873.1481000000002
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 10.13069999999999,
+                        "max": 16.253100000000018,
+                        "mean": 12.962929999999972,
+                        "p50": 13.09089999999992,
+                        "p95": 15.667110000000001
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 16.97777999999997,
+                        "max": 29.15627500000001,
+                        "mean": 21.69796499999999,
+                        "p50": 20.81765500000001,
+                        "p95": 28.076697000000017
+                    }
+                },
+                "measured": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 5747.887500000003,
+                        "max": 6978.852299999984,
+                        "mean": 6143.151699999995,
+                        "p50": 5912.515799999996,
+                        "p95": 6846.968939999986
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 9.98174999999992,
+                        "max": 11.452350000000479,
+                        "mean": 10.63559000000007,
+                        "p50": 10.433999999999742,
+                        "p95": 11.369410000000403
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 18.008934999999994,
+                        "max": 30.140350000000215,
+                        "mean": 21.328551999999853,
+                        "p50": 19.57932499999991,
+                        "p95": 28.09590300000003
+                    }
+                },
+                "setup": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 387.3795,
+                        "max": 582.8667,
+                        "mean": 480.20198,
+                        "p50": 488.26660000000004,
+                        "p95": 567.47108
+                    }
+                },
+                "teardown": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 31.138100000000122,
+                        "max": 53.46309999999994,
+                        "mean": 43.86190000000024,
+                        "p50": 46.05709999999999,
+                        "p95": 52.908320000000096
+                    }
+                }
+            }
+        },
+        {
+            "profile": "baseline/simple-1room",
+            "variant": "sit",
+            "phases": {
+                "first": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 267.05310000000003,
+                        "max": 808.6942000000001,
+                        "mean": 410.59260000000006,
+                        "p50": 308.9474,
+                        "p95": 719.20948
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 267.05310000000003,
+                        "max": 808.6942000000001,
+                        "mean": 410.59260000000006,
+                        "p50": 308.9474,
+                        "p95": 719.20948
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 267.05310000000003,
+                        "max": 808.6942000000001,
+                        "mean": 410.59260000000006,
+                        "p50": 308.9474,
+                        "p95": 719.20948
+                    }
+                },
+                "warmup": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 601.7498999999998,
+                        "max": 1194.5463,
+                        "mean": 794.4672399999996,
+                        "p50": 731.3731999999998,
+                        "p95": 1113.4108599999997
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 10.700600000000009,
+                        "max": 22.0313000000001,
+                        "mean": 14.574720000000013,
+                        "p50": 13.415649999999971,
+                        "p95": 20.451380000000086
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 17.398315000000004,
+                        "max": 37.980389999999986,
+                        "mean": 25.76179299999999,
+                        "p50": 22.06386500000004,
+                        "p95": 36.518156999999995
+                    }
+                },
+                "measured": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 5879.261700000008,
+                        "max": 7481.5886000000155,
+                        "mean": 6731.068400000004,
+                        "p50": 6746.917399999995,
+                        "p95": 7481.491100000013
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 10.190900000000283,
+                        "max": 13.020150000000513,
+                        "mean": 11.630940000000146,
+                        "p50": 12.022200000000112,
+                        "p95": 12.879160000000411
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 20.304854999999744,
+                        "max": 33.85846000000038,
+                        "mean": 25.575421999999943,
+                        "p50": 21.198049999999927,
+                        "p95": 33.46094800000033
+                    }
+                },
+                "setup": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 362.8774,
+                        "max": 559.2388,
+                        "mean": 465.67032,
+                        "p50": 496.3483,
+                        "p95": 553.08394
+                    }
+                },
+                "teardown": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 26.72270000000026,
+                        "max": 43.46970000000056,
+                        "mean": 36.7494200000001,
+                        "p50": 36.39460000000054,
+                        "p95": 43.201020000000426
+                    }
+                }
+            }
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "variant": "engine",
+            "phases": {
+                "first": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 365.2317,
+                        "max": 474.6400000000001,
+                        "mean": 407.79906,
+                        "p50": 386.1686,
+                        "p95": 467.4473200000001
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 365.2317,
+                        "max": 474.6400000000001,
+                        "mean": 407.79906,
+                        "p50": 386.1686,
+                        "p95": 467.4473200000001
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 365.2317,
+                        "max": 474.6400000000001,
+                        "mean": 407.79906,
+                        "p50": 386.1686,
+                        "p95": 467.4473200000001
+                    }
+                },
+                "warmup": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 8154.2518999999975,
+                        "max": 11490.664700000005,
+                        "mean": 9813.28124,
+                        "p50": 9844.252399999994,
+                        "p95": 11209.066560000005
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 168.85350000000017,
+                        "max": 231.25875000000042,
+                        "mean": 196.8124000000002,
+                        "p50": 194.82030000000026,
+                        "p95": 224.43405000000038
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 227.1941849999995,
+                        "max": 316.17824499999944,
+                        "mean": 269.7905049999997,
+                        "p50": 266.3978700000004,
+                        "p95": 310.2957649999994
+                    }
+                },
+                "measured": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 84821.58950000013,
+                        "max": 117559.49239999993,
+                        "mean": 105589.78096000005,
+                        "p50": 108159.4466000002,
+                        "p95": 117238.37737999993
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 161.1355500000027,
+                        "max": 233.84969999999885,
+                        "mean": 209.52819999999846,
+                        "p50": 218.15624999999272,
+                        "p95": 233.65806999999913
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 245.40490999999415,
+                        "max": 327.9907449999964,
+                        "mean": 291.58392399999894,
+                        "p50": 295.7109149999986,
+                        "p95": 324.5318379999972
+                    }
+                },
+                "setup": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 397.8082,
+                        "max": 622.8243,
+                        "mean": 471.1071,
+                        "p50": 450.5628,
+                        "p95": 593.51988
+                    }
+                },
+                "teardown": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 32.71809999999823,
+                        "max": 78.65209999999206,
+                        "mean": 46.34837999999873,
+                        "p50": 36.20990000000165,
+                        "p95": 72.80017999999399
+                    }
+                }
+            }
+        },
+        {
+            "profile": "baseline/simple-25rooms",
+            "variant": "sit",
+            "phases": {
+                "first": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 402.2867,
+                        "max": 678.415,
+                        "mean": 497.20178000000004,
+                        "p50": 428.9909,
+                        "p95": 652.4626
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 402.2867,
+                        "max": 678.415,
+                        "mean": 497.20178000000004,
+                        "p50": 428.9909,
+                        "p95": 652.4626
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 402.2867,
+                        "max": 678.415,
+                        "mean": 497.20178000000004,
+                        "p50": 428.9909,
+                        "p95": 652.4626
+                    }
+                },
+                "warmup": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 8249.408500000001,
+                        "max": 10690.9648,
+                        "mean": 9865.04304,
+                        "p50": 10329.303000000005,
+                        "p95": 10661.7358
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 157.36505000000034,
+                        "max": 216.64964999999984,
+                        "mean": 194.71617000000006,
+                        "p50": 200.8945000000001,
+                        "p95": 215.22975999999986
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 253.01003500000022,
+                        "max": 294.8335750000004,
+                        "mean": 274.4403619999999,
+                        "p50": 271.52950499999935,
+                        "p95": 293.3939990000003
+                    }
+                },
+                "measured": {
+                    "totalMs": {
+                        "count": 5,
+                        "min": 105136.3182999999,
+                        "max": 124913.51049999987,
+                        "mean": 115138.37779999993,
+                        "p50": 115691.80129999979,
+                        "p95": 123259.9232799999
+                    },
+                    "p50Ms": {
+                        "count": 5,
+                        "min": 213.40750000000116,
+                        "max": 249.2557500000039,
+                        "mean": 230.64469000000136,
+                        "p50": 231.7965499999973,
+                        "p95": 245.8784000000036
+                    },
+                    "p95Ms": {
+                        "count": 5,
+                        "min": 277.8500099999983,
+                        "max": 343.40164500000316,
+                        "mean": 309.90707300000065,
+                        "p50": 308.48983500000173,
+                        "p95": 337.14588200000264
+                    }
+                },
+                "setup": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 540.5021999999999,
+                        "max": 1221.3544,
+                        "mean": 695.5402799999999,
+                        "p50": 553.6427,
+                        "p95": 1101.0148799999997
+                    }
+                },
+                "teardown": {
+                    "durationMs": {
+                        "count": 5,
+                        "min": 35.9832000000024,
+                        "max": 437.62859999999637,
+                        "mean": 119.5690399999963,
+                        "p50": 38.777799999996205,
+                        "p95": 359.4637799999967
+                    }
+                }
+            }
+        }
+    ]
+}

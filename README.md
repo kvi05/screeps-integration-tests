@@ -194,6 +194,9 @@ layout engine, drawing primitives, structure shells, and creep sprites.
 
 ## Contributing
 
+See the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) to measure
+engine, headless SIT and Viewer performance from a development checkout.
+
 Found a bug? Have an idea? Want to improve something?  
 Pull requests and issues are always welcome.
 

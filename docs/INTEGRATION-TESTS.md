@@ -119,6 +119,12 @@ and other loaders manually. For example, the check cannot infer the file loaded 
 The world invokes the hooks for tick control and observation. The Viewer adapter
 handles IPC, REST and SSE outside the tick loop. See [run modes](./RUN-MODES.md).
 
+The development benchmark can bind a synchronous `TickTimingsObserver` via
+the internal `createWorldWithTimings` entry point. A completed step emits elapsed
+engine, observation, report finalization and optional `afterTick` durations.
+Skipped and thrown steps emit no sample. Normal world creation leaves the
+timing observer unset. The benchmark owns samples and aggregation.
+
 Only `--viewer` loads `src/tools/viewer/runViewerMode.js`. The CLI supplies discovery,
 worker launch and process-tree termination. Each session binds `workerMessages.js`
 to its own HTTP server, snapshot directory and Memory history. `scenarioRunner.js`
@@ -348,6 +354,17 @@ Open `.callgrind` with KCachegrind or a similar tool.
 - **Final tick** — extra tick for final data collection.
 
 See also [screeps-profiler](https://github.com/screepers/screeps-profiler).
+
+### Framework timing benchmark
+
+Use the [tick benchmark](../CONTRIBUTING.md#tick-performance-benchmark) to
+measure wall-clock time for the server and framework in fresh workers. Its
+direct engine profile reuses `initializeWorld` to build the same world as the
+full SIT profile. The latter advances via `world.tick()`. Detailed SIT mode
+times ownership reads before `server.tick()`, room and bot observations after
+it, finalization and `afterTick` separately. The Viewer adapter measures
+delivery through the worker IPC and the loopback HTTP server. Validation and
+temporary resource cleanup take place outside the measured tick samples.
 
 ## 7. File structure
 

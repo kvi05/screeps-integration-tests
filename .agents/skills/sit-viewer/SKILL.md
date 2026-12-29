@@ -40,3 +40,8 @@ Add a regression under `src/tools/viewer/client/tests`, then run
 `npm run viewer:build` and `npm run viewer:test`. Inspect the built UI in the
 affected mode. Review `git status --short -- src/tools/viewer/dist` and commit
 generated files with client changes. Verify the packed version when asset paths change.
+
+For transport timing, run the [Viewer benchmark profile](../../../CONTRIBUTING.md#tick-performance-benchmark).
+The adapter records the live interceptor and frame delivery through IPC and
+loopback SSE. Keep the benchmark timestamps and bot payloads out of persisted
+reports. Measure browser rendering separately when a change affects Canvas.
