@@ -71,7 +71,8 @@ each external write confirm that the user's request covers that operation.
    the release job uses OIDC. Verify npm `dist.integrity` against that run's
    artifact and confirm `latest`. Test gating with
    `npm test -- --runInBand tests/release.test.js`. Dry runs cannot prove OIDC.
-4. On a timeout or partial failure, query both services before retrying.
+4. On a timeout or partial failure, query both services before retrying. A
+   release retry that finds identical bytes in npm still checks `latest`.
    Stop on conflicts or missing access. Report commit, checks, links, archive
    integrity and the exact remaining step. Keep the tested archive for resumption.
    Follow [partial release recovery](../../../CONTRIBUTING.md#recover-a-partial-release)

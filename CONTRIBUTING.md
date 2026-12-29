@@ -324,9 +324,11 @@ publish. The manual workflow only verifies a tag.
 ### Recover a partial release
 
 Check the GitHub Release, tag SHA and npm metadata before retrying. If npm
-already has identical bytes, the workflow skips publication. If the digest
-differs, stop and investigate. Never move a public tag or overwrite a version.
-If only `latest` is wrong, review that tag separately with the package owner.
+already has identical bytes, the release run checks `latest` and skips
+publication. A digest mismatch fails either type of run. A manual verification
+can check an older npm version after `latest` advances. If `latest` disagrees
+with the intended release, review the dist-tag with the package owner.
+Never move a public Git tag or overwrite a version.
 If npm lacks the version, fix the failing check or trust binding, then rerun
 the failed job in the original release run while its artifact is available.
 If the artifact expired, repeat verification and compare the new digest with

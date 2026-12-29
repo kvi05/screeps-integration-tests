@@ -93,17 +93,20 @@ test('retry skips only identical published bytes and never overwrites a version'
     expect(() => publicationState({ name }, '3.2.0', digest)).toThrow('Incomplete');
 });
 
-test('registry errors block publication and confirmation checks latest', async () => {
+test('registry errors block publication and confirmation requires the tested bytes at latest', async () => {
     const version = '3.2.0';
     const metadata = {
         name,
-        versions: { [version]: { dist: { integrity: digest } } },
+        versions: {},
         'dist-tags': { latest: '3.1.0' },
     };
     const request = async () => ({ ok: true, json: async () => metadata });
     await expect(registryState(version, digest, false, async () => ({ ok: false, status: 404 }))).rejects.toThrow(
         '404',
     );
+    await expect(registryState(version, digest, true, request)).rejects.toThrow('missing from npm');
+    metadata.versions[version] = { dist: { integrity: digest } };
+    await expect(registryState(version, digest, false, request)).resolves.toBe('published');
     await expect(registryState(version, digest, true, request)).rejects.toThrow('latest');
     metadata['dist-tags'].latest = version;
     await expect(registryState(version, digest, true, request)).resolves.toBe('published');

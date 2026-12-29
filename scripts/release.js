@@ -45,9 +45,14 @@ function integrity(bytes) {
 }
 
 function checkArchive(tag, file, expected) {
-    const actual = integrity(fs.readFileSync(file));
+    const bytes = fs.readFileSync(file);
+    const actual = integrity(bytes);
     assert.equal(actual, expected, 'Archive integrity mismatch');
-    checkManifest(tag, JSON.parse(exec('tar', '-xOf', file, 'package/package.json')));
+    const manifest = execFileSync('tar', ['-xzOf', '-', 'package/package.json'], {
+        input: bytes,
+        encoding: 'utf8',
+    });
+    checkManifest(tag, JSON.parse(manifest));
     return actual;
 }
 
