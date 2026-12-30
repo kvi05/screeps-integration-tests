@@ -1,0 +1,80 @@
+{
+    "packages": {
+        "@cool-andre/screeps-server-mockup": {
+            "version": "1.5.2",
+            "entry": "dist/src/main.js"
+        },
+        "@screeps/common": {
+            "version": "2.16.1",
+            "entry": "index.js"
+        },
+        "@screeps/driver": {
+            "version": "5.3.0",
+            "entry": "lib/index.js"
+        },
+        "@screeps/engine": {
+            "version": "4.3.4",
+            "entry": "dist/index.js"
+        },
+        "@screeps/storage": {
+            "version": "5.1.4",
+            "entry": "lib/index.js"
+        },
+        "screeps": {
+            "version": "4.3.4",
+            "entry": "package.json"
+        }
+    },
+    "files": {
+        "@cool-andre/screeps-server-mockup": {
+            "dist/src/main.js": "74ad1e5c44159bfd416241f05b87e2fcc013c3d3112c09eccdbf754c33ee456e",
+            "dist/src/screepsServer.js": "838ec9cb819f9999cd2e9a8df59632262080357adc2011844ddbf6a38e0ad588",
+            "dist/src/world.js": "f0ad6365cdd39f87daf04a85082e10b37a3c9811f975fbbb485417b11263b9cf",
+            "assets/mods.json": "f2e6fcd4b692b66b1658a202c0f62a143f20919471d02863813298f2db7debe2"
+        },
+        "@screeps/common": {
+            "index.js": "4cb066065d9a8eb1f5ec9e9c92760efe7dc0ddfbaf25008d5facb8f1000b3305",
+            "lib/rpc.js": "a801f8354bd2217531ec007700e73a0983de3ab87a8ebe6675c4f625c48f7d4c",
+            "lib/storage.js": "fe8a6e2958a2c2d226dfcce716aed9e9bc6eeabf2fe4d7b5b42cc797f2cba18c",
+            "lib/config-manager.js": "6c45691c6d3773d2f17f74cc4dca0dae623d9551fe7cffd18f6a279ba3de4924"
+        },
+        "@screeps/driver": {
+            "lib/index.js": "2080ac77155c822451534ffd1794a2732de9f999bcf0074853e38aea12a15e44",
+            "lib/runtime/make.js": "5aa1d9c4f81e64ae788abd5e56bd78d86a216f49fc276a3764f0927349b5e179",
+            "lib/runtime/data.js": "ffbc0e1059ba83585ea0a006f5e230544820e097e3d35a4c821111439fd84e08",
+            "make-runtime-snapshot.js": "db71eb84cbe1725514306c425276338c55071102808ce52a38a21252617af165",
+            "build/runtime.bundle.js": "ba2e84963bcd1751492e3f8a0bf6a6f2389a8e7f887f5ae884e2ff1f02432d9c"
+        },
+        "@screeps/engine": {
+            "dist/index.js": "3f9ca6a8d0d33a3b18ac9c7206839038a2195a87f042cd8cc07e5a4aff300f8b",
+            "dist/runner.js": "098e39a5bdf65128888829a0fc3ce3199efa943b237925b68685c131241078a8",
+            "dist/processor.js": "53ae81ea0455b64359087dbdb638452acbaf62e61af3ad5e1023f1300e901341",
+            "dist/utils.js": "3705a1d070abffcb91da6d396ee4db9b357446476758299fbc77f7cef8abe232",
+            "src/processor/global.js": "b2f2d6d8f32f6cf8d2bf47041544406396eb342ef2ad6efb8d07cdc3ff37957a",
+            "src/utils.js": "6a3de358d25845c841f1bc60cf90820e2c774d5ec2788551035e018171cdd7a9"
+        },
+        "@screeps/storage": {
+            "bin/start.js": "7137e17d2a2bf392a9ba4fa72f4be520e757c642e3e4c51b00603c2bc248f230",
+            "lib/index.js": "64ccc6882fa254bc755f140e388ffa732be1169ef27df127432254ab5edc592f",
+            "lib/db.js": "72d1498449d29bedb878d4d619754a1956853c434e5cdb1854fb481d2cabea6c"
+        },
+        "screeps": {
+            "postinstall.js": "c95104cc04b2d3599733f4735851d51bbde219c70787a5793201e38605fc61df"
+        }
+    },
+    "patches": {
+        "@cool-andre/screeps-server-mockup": {
+            "dist/src/screepsServer.js": {
+                "sha256": "a204e367046fb48749165bd36afe7f34ba96b0cac2a774984f82fc848b88b5c5",
+                "origin": "SIT T-0012, against https://github.com/kvi05/screeps-server-mockup (@cool-andre/screeps-server-mockup 1.5.2).",
+                "license": "MIT",
+                "edits": [
+                    {
+                        "from": "        this.processes[name] = cp.fork(path.resolve(execPath), [], { stdio: [0, fd, fd, 'ipc'], env });",
+                        "to": "        const childEnvironment = { ...env, ...this.opts.sitEngineEnvironment };\n        this.processes[name] = cp.fork(path.resolve(execPath), [], { stdio: [0, fd, fd, 'ipc'], env: childEnvironment });"
+                    }
+                ]
+            }
+        }
+    }
+}

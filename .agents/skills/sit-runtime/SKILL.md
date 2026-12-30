@@ -15,6 +15,15 @@ startup phase before changing retry, timeout or teardown behavior.
   startup, both at CLI preflight and for direct library callers. Preserve stamp
   checks and locking across workers. Distinguish a missing native binding from
   a failed snapshot generator. Keep the underlying cause on setup errors.
+- Verify the installed role resolutions and versioned files before loading the
+  engine. Keep `engineManifest.json` aligned with the exact dependency pins.
+  Startup applies patches under a lock and rolls back caught failures. Setup
+  applies them after `npm ci`. Reject partial installations and direct users
+  to reinstall with scripts enabled. Snapshot compatibility includes the driver
+  bundle hash.
+- For dependency or patch changes, follow the
+  [engine installation procedure](../../../CONTRIBUTING.md#engine-installation).
+  Preserve the legacy path for every disabled switch.
 - `prepareServer` resets storage and prepares rooms and adjacency. On reset
   failure release the candidate watch and server. Retry within the existing
   bound with a fresh automatic port. A caller-supplied port gets one attempt.
@@ -40,9 +49,10 @@ startup phase before changing retry, timeout or teardown behavior.
   Check `orchestration/initializeWorld.js` for rollback after `prepareServer`.
   Keep another world's processes and files intact.
 
-- Pass the five engine switches to each mockup instance through its
-  `startProcess` hook. Scope values to the child environment and preserve
-  the parent environment. Verify main and child roles independently.
+- Pass the five engine switches to each mockup instance as
+  `sitEngineEnvironment`. The versioned mockup patch merges them into each
+  child's environment in `startProcess`, including restarts. Read the instance
+  options in main-role patches and preserve the parent environment.
 
 ## Verify by failure mode
 

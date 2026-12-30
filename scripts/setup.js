@@ -49,6 +49,14 @@ if (require.main === module) {
         console.error(result.error.message);
     }
     process.exitCode = result.status ?? 1;
+    if (process.exitCode === 0) {
+        try {
+            require('../src/lib/runtime/engineInstallation').prepareEngineInstallation();
+        } catch (error) {
+            console.error(error.toString());
+            process.exitCode = 1;
+        }
+    }
 }
 
 module.exports = { explainBuildFailure };

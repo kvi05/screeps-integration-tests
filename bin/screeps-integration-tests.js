@@ -492,18 +492,14 @@ async function main() {
         console.log(`[runner] Cache cleanup: removed ${cleanupResult.removed}, kept ${cleanupResult.kept}`);
     }
 
-    // ── Engine snapshot compatibility ──────────────────────────────────
-    // `@screeps/driver` ships a prebuilt V8 snapshot that breaks after every
-    // Node.js upgrade. Regenerate it eagerly, ONCE per run, BEFORE any
-    // worker is forked — workers then hit only the stamp fast path in
-    // prepareServer (a single file read, no lock contention).
+    // Validate the installed engine and regenerate its snapshot here before forking workers.
     try {
         ensureEngineSnapshotCompat();
     } catch (err) {
         if (err instanceof FrameworkError) {
             console.error(`\n${err.toString()}`);
         } else {
-            console.error('[runner] Engine snapshot check failed:', err.stack || err.message);
+            console.error('[runner] Engine installation check failed:', err.stack || err.message);
         }
         process.exit(1);
     }

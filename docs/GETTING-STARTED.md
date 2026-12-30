@@ -48,6 +48,10 @@ The mockup package ships compiled JavaScript. During installation,
 `node-gyp` builds the server's native PathFinder (`@screeps/driver`) and
 `isolated-vm` on your machine. Both batch tests and Viewer use this server.
 The Viewer UI itself is already built.
+Keep npm install scripts enabled to build the vendor native modules and runtime
+bundle. CLI preflight and direct library startup apply and verify the versioned
+patches before loading engine roles. In a checkout, `npm run setup` applies them
+after `npm ci` completes.
 
 | Platform        | Install before running npm                                                                                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,6 +77,9 @@ only means that a command failed.
 | Missing `native.node`, `No native build was found` or `NODE_MODULE_VERSION`  | Check the toolchain and Node version. If the install completed, run `npm rebuild` with install scripts enabled.                    |
 
 After fixing the problem, retry the install command below in your bot project.
+For an engine installation mismatch or an interrupted patch, reinstall the
+dependencies with scripts enabled. Use `npm ci` if the project has a lockfile.
+In a SIT checkout, use `npm run setup`.
 In a clone of this framework, use `npm run setup` instead. It runs `npm ci`
 and summarizes known build failures. Running `npm install` or `npm ci` directly
 shows npm's original output. Avoid `--ignore-scripts` for a working server.

@@ -196,11 +196,17 @@ const ERROR_CONTEXTS = {
             '\nIn a framework checkout run npm run setup. In a bot project run npm rebuild with install scripts enabled.',
         docs: 'https://github.com/kvi05/screeps-integration-tests/blob/main/docs/GETTING-STARTED.md#requirements',
     },
+    ENGINE_INSTALLATION_MISMATCH: {
+        title: 'The installed Screeps engine does not match the SIT distribution',
+        why: 'The engine roles must use the pinned dependencies and the complete SIT patch set.',
+        how: 'In a checkout run npm run setup. In a bot project reinstall dependencies with scripts enabled and remove overrides of the pinned engine packages.',
+        docs: 'https://github.com/kvi05/screeps-integration-tests/blob/main/docs/GETTING-STARTED.md#if-installation-fails',
+    },
     ENGINE_SNAPSHOT_MISMATCH: {
-        title: 'Engine snapshot is incompatible with the current Node.js version',
+        title: 'Engine snapshot is incompatible with the installed runtime',
         why:
-            'The mock server engine (@screeps/driver) ships a prebuilt V8 snapshot that only works with the exact V8 version it was built with. ' +
-            'After a Node.js upgrade the snapshot stops working, and the framework tried to regenerate it automatically but the regeneration failed.',
+            'The V8 snapshot must match the installed driver bundle and the current Node.js and V8 build. ' +
+            'Automatic snapshot regeneration failed.',
         how:
             '1. Reinstall dependencies: `npm ci`.\n' +
             '  2. Make sure the `isolated-vm` native module is rebuilt for this Node.js version: `npm rebuild isolated-vm`.\n' +

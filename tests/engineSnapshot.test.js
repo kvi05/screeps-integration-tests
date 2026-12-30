@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { createHash } = require('node:crypto');
 
 const { ensureEngineSnapshotCompat } = require('../src/lib/runtime/engineSnapshot');
 const { FrameworkError } = require('../src/lib/errors');
@@ -23,6 +24,7 @@ const { FrameworkError } = require('../src/lib/errors');
 
 /** Marker file the fake generator appends to on every execution */
 const EXECUTIONS_LOG = 'executions.log';
+const RUNTIME_BUNDLE = '// fake runtime bundle\n';
 
 /**
  * Creates a fake @screeps/driver package directory.
@@ -39,6 +41,7 @@ function setupDriverDir(opts = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sit-engine-snapshot-'));
     const buildDir = path.join(dir, 'build');
     fs.mkdirSync(buildDir);
+    fs.writeFileSync(path.join(buildDir, 'runtime.bundle.js'), RUNTIME_BUNDLE);
 
     if (opts.includeMakeScript) {
         const body = opts.failingScript
@@ -71,13 +74,14 @@ function setupDriverDir(opts = {}) {
 /**
  * Current runtime stamp — mirrors `currentStamp()` in engineSnapshot.js.
  *
- * @returns {{node: string, v8: string, modules: string}}
+ * @returns {{node: string, v8: string, modules: string, bundleSha256: string}}
  */
 function currentStamp() {
     return {
         node: process.version,
         v8: process.versions.v8,
         modules: process.versions.modules,
+        bundleSha256: createHash('sha256').update(RUNTIME_BUNDLE).digest('hex'),
     };
 }
 
@@ -163,6 +167,36 @@ describe('ensureEngineSnapshotCompat', () => {
         expect(executions(buildDir)).toBe(1);
         const stamp = JSON.parse(fs.readFileSync(path.join(buildDir, 'runtime.snapshot.stamp.json'), 'utf8'));
         expect(stamp).toEqual(currentStamp());
+    });
+
+    test('regenerates once when the bundle changes on the same Node/V8 version', () => {
+        const { dir, buildDir } = setupDriverDir({
+            includeMakeScript: true,
+            writeSnapshot: true,
+            stamp: currentStamp(),
+        });
+        tmpDir = dir;
+        const bundle = '// updated runtime\n';
+        fs.writeFileSync(path.join(buildDir, 'runtime.bundle.js'), bundle);
+        ensureEngineSnapshotCompat({ driverDir: dir });
+        ensureEngineSnapshotCompat({ driverDir: dir });
+
+        expect(executions(buildDir)).toBe(1);
+        expect(JSON.parse(fs.readFileSync(path.join(buildDir, 'runtime.snapshot.stamp.json'), 'utf8'))).toEqual({
+            ...currentStamp(),
+            bundleSha256: createHash('sha256').update(bundle).digest('hex'),
+        });
+    });
+
+    test('does not stamp the old snapshot when a generator succeeds without writing output', () => {
+        const { dir, buildDir } = setupDriverDir({ writeSnapshot: true });
+        tmpDir = dir;
+        fs.writeFileSync(path.join(dir, 'make-runtime-snapshot.js'), 'process.exit(0);\n');
+
+        expect(() => ensureEngineSnapshotCompat({ driverDir: dir })).toThrow(
+            expect.objectContaining({ code: 'ENGINE_SNAPSHOT_MISMATCH' }),
+        );
+        expect(fs.existsSync(path.join(buildDir, 'runtime.snapshot.stamp.json'))).toBe(false);
     });
 
     test('throws FrameworkError when the generator script is missing', () => {

@@ -82,6 +82,13 @@ Resolve optimization switches at launch and pass them explicitly across
 worker and runtime boundaries. Check requested and effective settings separately
 in benchmark results. See [configuration](./docs/CONFIG.md#optimization-switches).
 
+Keep engine package versions pinned and update the clean fingerprints in
+`src/lib/runtime/engineManifest.json` with dependency changes. Version patches
+with their origin, license, unique contexts and expected output hashes. Install
+with scripts enabled and verify both checkout and packed installations. See
+[engine installation](./CONTRIBUTING.md#engine-installation). Preserve independent
+disabled paths and include the driver bundle hash in snapshot compatibility.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

@@ -79,7 +79,12 @@
         "node": ">=22.12.0"
     },
     "dependencies": {
-        "@cool-andre/screeps-server-mockup": "^1.5.2",
+        "@cool-andre/screeps-server-mockup": "1.5.2",
+        "@screeps/common": "2.16.1",
+        "@screeps/driver": "5.3.0",
+        "@screeps/engine": "4.3.4",
+        "@screeps/storage": "5.1.4",
+        "screeps": "4.3.4",
         "tree-kill": "^1.2.2"
     },
     "devDependencies": {

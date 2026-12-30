@@ -106,6 +106,9 @@ npx screeps-integration-tests --build
 Each switch is independent. All default to `false`. Set boolean values in
 `optimizations`, or use the corresponding environment variable with the string
 `0` (off) or `1` (on). Other environment values are errors.
+The installed mockup passes engine switches to its roles when they start.
+The current engine patch covers switch transport. The five engine optimizations
+use the legacy execution paths until their individual patches are implemented.
 
 | Config key                     | Environment variable                      |
 | ------------------------------ | ----------------------------------------- |

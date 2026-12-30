@@ -11,7 +11,7 @@ Use Node.js 24 LTS for development. Install Git and the
 ```bash
 git clone https://github.com/kvi05/screeps-integration-tests.git
 cd screeps-integration-tests
-npm run setup   # runs npm ci using the tracked package-lock.json
+npm run setup   # runs npm ci and applies the engine patches
 node bin/screeps-integration-tests.js demo
 ```
 
@@ -23,11 +23,53 @@ generated files and the example bot, and excludes the Vite project.
 Python and C++ detection failures and prints the npm log path when available.
 Run `npm ci` directly for the full installer output.
 
+## Engine installation
+
+The engine packages and the `screeps` runtime bundle build tool are pinned
+directly in `package.json` and the lockfile.
+Install with npm scripts enabled to build the vendor native modules and runtime
+bundle. `npm run setup` applies the patches after `npm ci` completes.
+CLI preflight and direct library startup synchronously apply and verify the
+patches before loading engine roles. For an incompatible or partially
+patched tree, reinstall with `npm run setup` in a checkout or `npm ci` in the
+consumer project when it has a lockfile.
+
+To update the engine, change the exact dependency versions and regenerate the
+lockfile with scripts disabled while preparing the manifest. Run
+`npm ci --ignore-scripts` followed by `npm rebuild @screeps/driver isolated-vm`
+and `npm rebuild screeps` to build the clean runtime bundle. Inspect the
+resolved role paths and update `src/lib/runtime/engineManifest.json` with the
+new versions, entry points and file fingerprints. Compute SHA-256 over UTF-8
+text after replacing CRLF with LF. For example, from the repository root,
+replace `FILE` with the resolved vendor file path.
+
+```bash
+node -e "const fs = require('node:fs'); const { createHash } = require('node:crypto'); console.log(createHash('sha256').update(fs.readFileSync(process.argv[1], 'utf8').replaceAll('\r\n', '\n')).digest('hex'))" FILE
+```
+
+Include every file used by a patch and the
+files needed to verify the role entry points. Preserve the upstream origin and
+license for each patch. In `patches[package][relative]`, set `sha256` to the
+expected patched fingerprint and `edits` to ordered `{ from, to }` replacements.
+Each `from` must occur exactly once in the preceding result. Record `origin`
+and `license` alongside the edits. Keep the clean fingerprints in `files`.
+The mockup launcher's environment forwarding is the first patch in this set.
+
+Reinstall with scripts enabled and run `npm run check`. Verify the packed
+archive in a clean project with `scripts/check-package.js` and `sit demo`.
+Pass `--compare-checkout` to compare its role inventory with the installed checkout.
+Check all flags off, all on and a mixed selection when adding a patch, using
+the independent [optimization switches](./docs/CONFIG.md#optimization-switches).
+Retain the legacy path for each disabled flag. The snapshot stamp includes
+the driver bundle hash, so a changed bundle triggers regeneration on the same
+Node/V8 version.
+
 **Engine snapshot after Node.js upgrades.** `@screeps/driver` ships a
 prebuilt V8 snapshot that only works with the exact V8 version it was built
 with. After a Node.js patch upgrade, engine processes would crash or hang;
-`ensureEngineSnapshotCompat` now regenerates the snapshot automatically
-(stamp-guarded, lock-serialised), once per run before workers are forked.
+`ensureEngineSnapshotCompat` regenerates the snapshot automatically when the
+runtime version or driver bundle changes. Regeneration is lock-serialised
+before workers are forked.
 
 ## Project structure at a glance
 

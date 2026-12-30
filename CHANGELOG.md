@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pin and verify the engine package set during installation and startup.
+  Startup applies versioned engine patches before loading engine roles. Keep
+  vendor install scripts enabled. Snapshot compatibility also tracks the driver
+  bundle hash.
+
 - Configure nine independent optimization switches through config, environment
   variables or direct world options. See [configuration](./docs/CONFIG.md#optimization-switches).
 

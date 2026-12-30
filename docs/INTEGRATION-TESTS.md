@@ -120,14 +120,19 @@ explicit world options taking precedence. Direct library callers can supply
 partial options. See [CONFIG.md](./CONFIG.md#optimization-switches) for names
 and precedence.
 
-The runtime adapter supplies the five engine settings to the mockup
-`startProcess` hook for each instance. Child environments are scoped to that
-launch, before engine modules load. Each CLI worker receives the resolved
+The runtime adapter supplies the five engine settings to each mockup
+instance as `sitEngineEnvironment`. The shipped launcher patch passes those
+settings to storage, runner and processor before their modules load. Each CLI worker receives the resolved
 settings in its environment and its first IPC message. The runtime adapter
 receives the world's resolved options explicitly. The
-[engine patch integration](../tasks/0012_поставка_патчей_движка.md)
-owns applying those options to the main engine modules for direct library
-launches. Benchmark results distinguish requested and effective settings.
+[engine installation](../src/lib/runtime/engineInstallation.js)
+checks the resolved package versions and entry points before loading the
+engine. CLI preflight and direct library startup synchronously apply and verify
+the versioned patches. `npm run setup` applies them after `npm ci` completes.
+The manifest records clean file fingerprints and the expected patched
+fingerprints. Startup rejects partial or incompatible sets.
+See [engine installation](../CONTRIBUTING.md#engine-installation) for updates.
+Benchmark results distinguish requested and effective settings.
 
 ### Tool and storage interfaces
 

@@ -14,7 +14,7 @@ const { createDispose } = require('./cleanup');
 const { computeAdjacentBorders } = require('./roomUtils');
 const { getTerrainMatrixClass } = require('./terrain');
 const { ensureEngineSnapshotCompat } = require('./engineSnapshot');
-const { bindEngineOptimizationEnvironment } = require('./engineOptimizationEnvironment');
+const { engineOptimizationEnvironment } = require('./engineOptimizationEnvironment');
 const { resolveRuntimeOptimizations } = require('../config/optimizations');
 const { FrameworkError } = require('../errors');
 
@@ -70,13 +70,10 @@ async function prepareServer(opts) {
         throw new Error('prepareServer: opts.rooms is required and must be a non-empty array');
     }
     const optimizations = resolveRuntimeOptimizations(opts.optimizations);
+    const sitEngineEnvironment = engineOptimizationEnvironment(optimizations);
 
-    // Safety net for direct createWorld/createRuntime usage outside the CLI:
-    // regenerate the @screeps/driver engine snapshot when the installed blob
-    // was built by a different Node/V8 version. The CLI runner performs this
-    // check eagerly before forking workers, so here it is normally a no-op
-    // (a single stamp-file read). Must run before the server starts any
-    // engine process (fail loud, fail early).
+    // Validate the role layout, patch set and V8 snapshot before loading mockup.
+    // This also covers direct createWorld/createRuntime calls outside the CLI.
     ensureEngineSnapshotCompat();
 
     // Load native modules only when starting a server, after the snapshot check.
@@ -113,8 +110,7 @@ async function prepareServer(opts) {
     let lastError = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const port = opts.port ?? (await getFreePort());
-        const candidate = new ScreepsServer({ path: cacheDir, port });
-        bindEngineOptimizationEnvironment(candidate, optimizations);
+        const candidate = new ScreepsServer({ path: cacheDir, port, sitEngineEnvironment });
         const candidateWatch = attachEngineWatch(candidate);
         try {
             await candidate.world.reset();

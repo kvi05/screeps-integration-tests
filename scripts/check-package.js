@@ -3,9 +3,14 @@
 // Run against the installed tarball, outside the source checkout.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { createRequire } = require('node:module');
 const path = require('node:path');
 
-async function checkPackage(root) {
+async function checkPackage(root, compareCheckout) {
+    const engineModule = path.join(root, 'src/lib/runtime/engineInstallation.js');
+    // The publish workflow also validates historical tags and does not install checkout dependencies.
+    const checkEngine = compareCheckout || fs.existsSync(engineModule);
+
     const { resolveConfig } = require(path.join(root, 'src/lib/config/config.js'));
     const { config } = resolveConfig(['demo', '--viewer']);
     assert.equal(config.only, 'smoke-empty');
@@ -35,9 +40,48 @@ async function checkPackage(root) {
     } finally {
         await server.close();
     }
+
+    if (!checkEngine) {
+        return;
+    }
+
+    // Resolve public exports from the installed package, as a consumer would.
+    const installedRequire = createRequire(path.join(root, 'package.json'));
+    const { createWorld, spec } = installedRequire('screeps-integration-tests');
+    const { assertBotWorked, assertNoErrors } = installedRequire('screeps-integration-tests/assertions');
+    const ticks = 5;
+    const world = await createWorld({
+        rooms: [spec.baseRoom('W0N1')],
+        bots: [{ username: 'bot', rooms: 'W0N1' }],
+        distDir: config.distDir,
+        ticks,
+        optimizations: require(path.join(root, 'src/lib/config/optimizations')).LEGACY_OPTIMIZATIONS,
+    });
+    try {
+        await world.run();
+        assertBotWorked(world.report);
+        assertNoErrors(world.report);
+        assert.equal(world.report.ticksRun, ticks);
+    } finally {
+        await world.dispose();
+    }
+
+    if (compareCheckout) {
+        const installedInstallation = require(engineModule).resolveEngineInstallation();
+        const sourceInstallation = require('../src/lib/runtime/engineInstallation').resolveEngineInstallation();
+        assert.deepEqual(
+            installedInstallation.inventory,
+            sourceInstallation.inventory,
+            'Installed engine inventory differs',
+        );
+    }
 }
 
-checkPackage(path.resolve(process.argv[2])).catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-});
+checkPackage(path.resolve(process.argv[2]), process.argv.includes('--compare-checkout')).then(
+    // The vendor storage client can schedule a reconnect after the direct smoke world is disposed.
+    () => process.exit(0),
+    (error) => {
+        console.error(error);
+        process.exit(1);
+    },
+);

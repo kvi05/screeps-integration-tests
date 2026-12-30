@@ -47,8 +47,12 @@ each external write confirm that the user's request covers that operation.
   and integrity. Expect CLI, exports, Viewer dist and demo bot, excluding
   client sources, caches, secrets and local data. In an empty temporary project
   run `npm init -y` and `npm install --save-dev ARCHIVE` with scripts enabled.
-  Run `node REPO/scripts/check-package.js node_modules/screeps-integration-tests`,
-  then the installed `sit --version` and `sit demo`. Use the same archive for
+  The archive can be packed with `--ignore-scripts`. Vendor install scripts build
+  native modules and the runtime bundle. Startup verifies the pinned engine set
+  and applies patches before loading engine roles.
+  Run `node REPO/scripts/check-package.js node_modules/screeps-integration-tests --compare-checkout`
+  to compare engine inventories and run a direct library smoke test. Then
+  run the installed `sit --version` and `sit demo`. Use the same archive for
   `npm publish ARCHIVE --dry-run --registry=https://registry.npmjs.org/`.
 
 ## Publish and verify
