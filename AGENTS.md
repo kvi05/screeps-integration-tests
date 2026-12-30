@@ -47,6 +47,8 @@ local to the session. When changing worker or Viewer behavior, check headless ru
 failure, cancellation, restart and late messages as applicable.
 Keep iteration and throttling in `world.js`. Both loops use `worldTick.js`
 for a single step and record samples against the pre-increment tick.
+Read room event logs after the engine step on every tick. When batching is
+enabled, preserve room order and retry individual rooms only if the batch fails.
 
 Use the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) for
 performance changes in the engine, world loop and Viewer. Keep timing optional,

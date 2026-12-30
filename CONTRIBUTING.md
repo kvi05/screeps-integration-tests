@@ -125,15 +125,16 @@ Use the baseline on an otherwise idle machine. Allow up to tens of minutes for
 the default series. The [recorded baseline](./docs/benchmarks/ticks-baseline.json)
 contains the machine, revisions, settings and individual measurements.
 
-| Profile    | Scope                                                                                               |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| `baseline` | Paired direct engine and headless SIT steps for 1 and 25 active rooms                               |
-| `cold`     | World setup, the first SIT tick and disposal in each fresh worker                                   |
-| `engine`   | Direct `server.tick()` using the same initialized world and engine crash guard                      |
-| `headless` | Full SIT steps with room and bot sampling disabled                                                  |
-| `metrics`  | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.       |
-| `viewer`   | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling. |
-| `suite`    | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.             |
+| Profile      | Scope                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| `baseline`   | Paired direct engine and headless SIT steps for 1 and 25 active rooms                               |
+| `cold`       | World setup, the first SIT tick and disposal in each fresh worker                                   |
+| `engine`     | Direct `server.tick()` using the same initialized world and engine crash guard                      |
+| `headless`   | Full SIT steps with room and bot sampling disabled                                                  |
+| `event-logs` | Paired headless steps with per-room vs. batch event log RPCs in the same checkout                   |
+| `metrics`    | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.       |
+| `viewer`     | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling. |
+| `suite`      | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.             |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
 `Game.time`. Choose `synthetic-1room` or `synthetic-25rooms` to exercise a
@@ -172,6 +173,15 @@ and the effective values in `runs[].optimizations.effective`. External
 checkouts have an effective value of `null` because their execution paths are
 unknown to the benchmark. Use the [independent switches](./docs/CONFIG.md#optimization-switches)
 to compare one change at a time in fresh workers.
+The `event-logs` profile alternates the event log switch for the same checkout and
+defaults to 1 and 25 rooms. Each phase reports `eventLogRpc` call counts and
+`detail.eventLogRpcMs`, the total storage wait per tick. The run reports
+`eventLogFallbackTicks` separately. Use the full step durations to assess the
+effect on SIT throughput.
+
+```bash
+node scripts/benchmark-ticks.js --profile event-logs --runs 5 --warmup 20 --ticks 100 --output ticks-event-logs.json
+```
 
 Each phase reports the sample count, time, p50, p95 and TPS. Percentiles use
 linear interpolation. TPS is the number of successful samples divided by their

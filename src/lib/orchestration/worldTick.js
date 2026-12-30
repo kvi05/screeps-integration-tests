@@ -1,7 +1,7 @@
 'use strict';
 
 const { performance } = require('node:perf_hooks');
-const { readEventLog, accumulateEvents } = require('../observers/eventLog');
+const { readEventLog, readEventLogs, accumulateEvents } = require('../observers/eventLog');
 const { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics } = require('../observers/metrics');
 const { checkStopCondition } = require('../observers/predicate');
 const { snapshotOwners, mergeOwners } = require('../observers/ownership');
@@ -34,17 +34,25 @@ async function doServerTick(server, report, timings) {
  * @param {WorldReport} report
  * @param {import('../types').MetricsOpts} metricsConfig
  * @param {number} tickNum
+ * @param {boolean} batchEventLogs
  */
-async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum) {
-    /** @type {string[]} */
+async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, batchEventLogs) {
     const roomNames = Object.keys(roomStatus);
-    for (const name of roomNames) {
+    let logs;
+    if (batchEventLogs && roomNames.length > 0) {
         try {
-            const eventLog = await readEventLog(adapter, name);
+            logs = await readEventLogs(adapter, roomNames);
+        } catch (e) {
+            report.frameworkWarnings.push(`eventLogs tick ${tickNum}: ${e?.message ?? String(e)}`);
+        }
+    }
+    for (const [index, name] of roomNames.entries()) {
+        try {
+            const eventLog = logs ? logs[index] : await readEventLog(adapter, name);
             accumulateEvents(report, eventLog, tickNum);
             roomStatus[name].events += eventLog.length;
         } catch (e) {
-            report.frameworkWarnings.push(`eventLog room ${name}: ${e.message ?? String(e)}`);
+            report.frameworkWarnings.push(`eventLog room ${name}: ${e?.message ?? String(e)}`);
         }
 
         // Owners snapshot
@@ -129,6 +137,7 @@ function createWorldTick({
     engineWatch,
     dispatchEvents,
     opts,
+    optimizations,
     resolveInterceptor,
     finalize,
     onTickTimings,
@@ -172,7 +181,7 @@ function createWorldTick({
         // server.tick() forever (signal-deaths are silent in the mockup).
         await engineWatch.race(doServerTick(server, report, timings));
         start = timings && performance.now();
-        await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum);
+        await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, optimizations.batchEventLogs);
         await observeAllBots(adapter, bots, report, metricsConfig, tickNum);
         if (timings) {
             timings.observationsMs += performance.now() - start;

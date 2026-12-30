@@ -15,6 +15,7 @@
 
 const {
     readEventLog,
+    readEventLogs,
     filterByType,
     filterDestroyed,
     accumulateEvents,
@@ -62,6 +63,45 @@ describe('readEventLog', () => {
     it('returns [] when stored JSON is corrupted', async () => {
         const adapter = createFakeAdapter('not-json{{{');
         expect(await readEventLog(adapter, 'W0N1')).toEqual([]);
+    });
+});
+
+describe('readEventLogs', () => {
+    it('does not access storage for zero rooms', async () => {
+        await expect(readEventLogs({}, [])).resolves.toEqual([]);
+    });
+
+    it.each([1, 25])('parses %i room logs in request order', async (count) => {
+        const rooms = Array.from({ length: count }, (_, i) => `W0N${count - i}`);
+        const expected = rooms.map((objectId) => [{ event: EVENT_ATTACK, objectId }]);
+        const adapter = createFakeAdapter();
+        adapter.hashGetMany = jest.fn().mockResolvedValue(expected.map((log) => JSON.stringify(log)));
+        await expect(readEventLogs(adapter, rooms)).resolves.toEqual(expected);
+        expect(adapter.hashGetMany).toHaveBeenCalledTimes(1);
+        expect(adapter.hashGetMany).toHaveBeenCalledWith('roomEventLog', rooms);
+        expect(adapter.env.hget).not.toHaveBeenCalled();
+    });
+
+    it('keeps good logs beside missing, empty and damaged values', async () => {
+        const adapter = createFakeAdapter();
+        adapter.hashGetMany = jest
+            .fn()
+            .mockResolvedValue([null, '', 'not-json', JSON.stringify(SAMPLE_EVENTS), undefined, '[]']);
+        await expect(readEventLogs(adapter, ['F', 'E', 'D', 'C', 'B', 'A'])).resolves.toEqual([
+            [],
+            [],
+            [],
+            SAMPLE_EVENTS,
+            [],
+            [],
+        ]);
+    });
+
+    it('propagates batch transport errors for the caller to handle', async () => {
+        const adapter = createFakeAdapter();
+        const failure = new Error('RPC failed');
+        adapter.hashGetMany = jest.fn().mockRejectedValue(failure);
+        await expect(readEventLogs(adapter, ['W0N1'])).rejects.toBe(failure);
     });
 });
 

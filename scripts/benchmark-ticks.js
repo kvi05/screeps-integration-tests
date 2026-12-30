@@ -8,7 +8,7 @@ const { resolveOptimizations } = require('../src/lib/config/optimizations');
 const { IDS } = require('./benchmark/workloads');
 const { runSeries } = require('./benchmark/series');
 
-const PROFILES = ['baseline', 'cold', 'engine', 'headless', 'metrics', 'viewer', 'suite'];
+const PROFILES = ['baseline', 'cold', 'engine', 'headless', 'metrics', 'viewer', 'suite', 'event-logs'];
 const strings = [
     'profile',
     'runs',
@@ -33,6 +33,7 @@ const FLAGS = {
 const HELP = `Usage: node scripts/benchmark-ticks.js [options]
 
   --profile <id>       ${PROFILES.join(', ')} (default: baseline)
+                       event-logs compares hget and hmget in fresh headless workers.
   --workload <id>      Repeat for multiple workloads. Choices:
                        ${IDS.join(', ')}
   --quick              1 run per variant, 3 warmup ticks, 8 measured ticks
@@ -71,9 +72,11 @@ function parseOptions(args, env = process.env) {
     if (!PROFILES.includes(profile)) throw new Error(`--profile must be one of ${PROFILES.join(', ')}`);
     const defaultWorkload = profile === 'metrics' || profile === 'suite' ? 'simple-25rooms' : 'simple-1room';
     const workloads =
-        values.workload ?? (profile === 'baseline' ? ['simple-1room', 'simple-25rooms'] : [defaultWorkload]);
+        values.workload ??
+        (['baseline', 'event-logs'].includes(profile) ? ['simple-1room', 'simple-25rooms'] : [defaultWorkload]);
     if (!workloads.every((id) => IDS.includes(id))) throw new Error(`--workload must be one of ${IDS.join(', ')}`);
     if (profile === 'baseline' && values.candidate) throw new Error('--candidate requires a specific profile');
+    if (profile === 'event-logs' && values.candidate) throw new Error('event-logs compares flags in one checkout');
     if (profile !== 'suite' && (values.jobs !== undefined || values.scenarios !== undefined)) {
         throw new Error('--jobs and --scenarios require --profile suite');
     }

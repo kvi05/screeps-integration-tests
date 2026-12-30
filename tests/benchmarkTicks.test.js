@@ -50,6 +50,26 @@ test('resolves requested optimizations before planning a benchmark', () => {
     expect(() => parseOptions(['--quick'], { SIT_OPT_BATCH_EVENT_LOGS: 'true' })).toThrow('SIT_OPT_BATCH_EVENT_LOGS');
 });
 
+test('event log pairs alternate only the room event log switch', () => {
+    const options = parseOptions(['--profile', 'event-logs', '--runs', '2'], { SIT_OPT_BATCH_ROOM_OBSERVATIONS: '1' });
+    const { matrix, trials } = planSeries(options);
+    expect(matrix.map(({ workload }) => workload)).toEqual(['simple-1room', 'simple-25rooms']);
+    expect(trials.map(({ variant }) => variant.id)).toEqual([
+        'hget',
+        'hmget',
+        'hmget',
+        'hget',
+        'hget',
+        'hmget',
+        'hmget',
+        'hget',
+    ]);
+    for (const { variant } of trials) {
+        expect(variant.mode).toBe('headless');
+        expect(variant.optimizations).toEqual({ ...options.optimizations, batchEventLogs: variant.id === 'hmget' });
+    }
+});
+
 test.each([
     ['--runs', '0'],
     ['--ticks', '1e3'],
@@ -88,4 +108,16 @@ test('detects an early stop before recording any timing sample', async () => {
     await expect(runSteps(world, 4, steps, { required: false }, jest.fn())).resolves.toBe('TICK_COUNT');
     expect(steps).toHaveLength(0);
     expect(world.tick).toHaveBeenCalledTimes(1);
+});
+
+test('summarizes event log RPC durations and counts separately from the step', () => {
+    const phase = summarizePhase([
+        { stepMs: 8, eventLogRpcMs: 1, hget: 0, hmget: 1 },
+        { stepMs: 10, eventLogRpcMs: 3, hget: 0, hmget: 1 },
+    ]);
+    expect(phase).toMatchObject({
+        p50Ms: 9,
+        detail: { eventLogRpcMs: { p50Ms: 2 } },
+        eventLogRpc: { hget: 0, hmget: 2 },
+    });
 });

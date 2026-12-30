@@ -77,6 +77,19 @@ function planSeries(options) {
         const key = `${profile}/${workload}`;
         const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
         const metrics = { rooms: metricsEvery > 0, bots: metricsEvery > 0, every: metricsEvery };
+        if (profile === 'event-logs') {
+            return {
+                key,
+                workload,
+                metrics,
+                variants: [false, true].map((batchEventLogs) => ({
+                    id: batchEventLogs ? 'hmget' : 'hget',
+                    mode,
+                    frameworkRoot: ROOT,
+                    optimizations: { ...options.optimizations, batchEventLogs },
+                })),
+            };
+        }
         if (profile === 'baseline') {
             return {
                 key,
@@ -119,7 +132,8 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         ticks: options.ticks,
         timing: options.timing,
         metrics: group.metrics,
-        optimizations: options.optimizations,
+        optimizations: variant.optimizations ?? options.optimizations,
+        measureEventLogRpc: options.profile === 'event-logs',
     };
     let runDir;
     let viewer;
@@ -189,9 +203,16 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         pair,
         scenario,
         expectedTicks: 1 + options.warmup + options.ticks,
-        // This checkout uses the legacy paths. The implementation in another checkout is unknown.
-        // When an optimization ships, report its effect from the component that executes it.
-        optimizations: { effective: variant.frameworkRoot === ROOT ? LEGACY_OPTIMIZATIONS : null },
+        optimizations: {
+            requested: workerOptions.optimizations,
+            effective:
+                variant.frameworkRoot === ROOT && result.completedTicks > 0
+                    ? {
+                          ...LEGACY_OPTIMIZATIONS,
+                          batchEventLogs: variant.mode !== 'engine' && workerOptions.optimizations.batchEventLogs,
+                      }
+                    : null,
+        },
         ...result,
     });
 }

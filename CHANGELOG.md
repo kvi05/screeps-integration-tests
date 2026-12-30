@@ -10,8 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Configure nine independent optimization switches through config, environment
-  variables or direct world options. The stock paths remain active until the
-  corresponding optimizations are implemented. See [configuration](./docs/CONFIG.md#optimization-switches).
+  variables or direct world options. See [configuration](./docs/CONFIG.md#optimization-switches).
+
+- Opt in to batched per-tick room event log reads with `batchEventLogs`.
+  Failed batch reads fall back to individual room reads for the current tick.
 
 - The Viewer draws room-scoped `RoomVisual` commands on the live canvas and in buffered replay. [Viewer guide](./docs/VIEWER.md).
 

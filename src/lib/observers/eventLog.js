@@ -10,7 +10,7 @@
  */
 
 /**
- * @typedef {import('../storageAdapter').StorageAdapter} StorageAdapter
+ * @typedef {import('../runtime/storageAdapter').StorageAdapter} StorageAdapter
  * @typedef {import('../types').EventLogEntry} EventLogEntry
  * @typedef {import('../types').WorldReport} WorldReport
  * @typedef {Object} DestroyedFilter
@@ -54,7 +54,24 @@ const EVENT_TRANSFER = 12;
  */
 async function readEventLog(adapter, roomName) {
     const { env } = adapter;
-    const raw = await env.hget(env.keys.ROOM_EVENT_LOG, roomName);
+    return parseEventLog(await env.hget(env.keys.ROOM_EVENT_LOG, roomName));
+}
+
+/**
+ * Reads the current event logs in the order of the requested rooms.
+ * A failed batch read rejects so the caller can retry rooms individually.
+ *
+ * @param {StorageAdapter} adapter
+ * @param {string[]} roomNames
+ * @returns {Promise<EventLogEntry[][]>}
+ */
+async function readEventLogs(adapter, roomNames) {
+    if (roomNames.length === 0) return [];
+    const values = await adapter.hashGetMany(adapter.env.keys.ROOM_EVENT_LOG, roomNames);
+    return values.map(parseEventLog);
+}
+
+function parseEventLog(raw) {
     if (!raw) {
         return [];
     }
@@ -129,6 +146,7 @@ module.exports = {
     EVENT_POWER,
     EVENT_TRANSFER,
     readEventLog,
+    readEventLogs,
     filterByType,
     filterDestroyed,
     accumulateEvents,

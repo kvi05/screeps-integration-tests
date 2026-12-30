@@ -26,28 +26,82 @@ function openEngineWorld(frameworkRoot, options, onTickTimings) {
 }
 
 function summarizePhase(steps) {
-    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs'];
+    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs', 'eventLogRpcMs'];
     const detail = Object.fromEntries(
         fields
             .filter((field) => steps.some((step) => Object.hasOwn(step, field)))
             .map((field) => [field, summarizeSamples(steps.map((step) => step[field]))]),
     );
-    return { ...summarizeSamples(steps.map((step) => step.stepMs)), detail };
+    const phase = { ...summarizeSamples(steps.map((step) => step.stepMs)), detail };
+    if (steps.some((step) => Object.hasOwn(step, 'eventLogRpcMs'))) {
+        phase.eventLogRpc = {
+            hget: steps.reduce((sum, step) => sum + step.hget, 0),
+            hmget: steps.reduce((sum, step) => sum + step.hmget, 0),
+        };
+    }
+    return phase;
+}
+
+/**
+ * Time only ROOM_EVENT_LOG storage round trips. The worker owns these wrappers
+ * and activates them only during a headless tick, excluding validation reads.
+ */
+function trackEventLogRpc(env) {
+    const methods = { hget: env.hget, hmget: env.hmget };
+    let active;
+    let fallbackTicks = 0;
+    for (const [name, method] of Object.entries(methods)) {
+        env[name] = async function (key, ...args) {
+            const sample = active;
+            if (!sample || key !== env.keys.ROOM_EVENT_LOG) return method.call(this, key, ...args);
+            sample[name]++;
+            const start = performance.now();
+            try {
+                return await method.call(this, key, ...args);
+            } finally {
+                sample.eventLogRpcMs += performance.now() - start;
+            }
+        };
+    }
+    return {
+        start() {
+            active = { hget: 0, hmget: 0, eventLogRpcMs: 0 };
+        },
+        finish() {
+            const sample = active;
+            active = undefined;
+            if (sample.hget > 0 && sample.hmget > 0) fallbackTicks++;
+            return sample;
+        },
+        get fallbackTicks() {
+            return fallbackTicks;
+        },
+        restore() {
+            Object.assign(env, methods);
+        },
+    };
 }
 
 /** Times only the call to advance the world. Checkpoints and validation stay outside the samples. */
-async function runSteps(world, count, steps, timing, checkpoint) {
+async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc) {
     for (let i = 0; i < count; i++) {
         const tick = world.report.ticksRun;
         timing.latest = null;
+        eventLogRpc?.start();
         const start = performance.now();
-        await world.tick();
-        const stepMs = performance.now() - start;
+        let stepMs;
+        let rpcSample;
+        try {
+            await world.tick();
+            stepMs = performance.now() - start;
+        } finally {
+            rpcSample = eventLogRpc?.finish();
+        }
         if (world.report.ticksRun !== tick + 1) return 'TICK_COUNT';
         if (world.report.errors.length) return 'BOT_ERROR';
         if (world.report.frameworkWarnings.length) return 'OBSERVATION_ERROR';
         if (timing.required && !timing.latest) return 'DETAILED_TIMING_UNAVAILABLE';
-        steps.push({ stepMs, ...timing.latest });
+        steps.push({ stepMs, ...timing.latest, ...rpcSample });
         if ((i + 1) % 25 === 0) checkpoint();
     }
     return null;
@@ -85,6 +139,7 @@ async function runWorker(options, send) {
     const start = performance.now();
     const restoreFork = trackWindowsChildren(send);
     let world;
+    let eventLogRpc;
     let inputs;
     let validation;
     let stage = 'setup';
@@ -96,6 +151,7 @@ async function runWorker(options, send) {
         stage,
         completedTicks: world?.report.ticksRun ?? 0,
         failedStepTicks,
+        ...(eventLogRpc && { eventLogFallbackTicks: eventLogRpc.fallbackTicks }),
         phases: {
             ...phases,
             ...Object.fromEntries(Object.entries(samples).map(([name, steps]) => [name, summarizePhase(steps)])),
@@ -139,6 +195,7 @@ async function runWorker(options, send) {
         }
         phases.setupMs = performance.now() - start;
         if (!error) {
+            if (options.measureEventLogRpc) eventLogRpc = trackEventLogRpc(world.server.common.storage.env);
             const startingGameTime = await load.readGameTime(world);
             for (const [phase, count] of [
                 ['first', 1],
@@ -147,7 +204,7 @@ async function runWorker(options, send) {
             ]) {
                 stage = phase;
                 checkpoint();
-                error = await runSteps(world, count, samples[phase], timing, checkpoint);
+                error = await runSteps(world, count, samples[phase], timing, checkpoint, eventLogRpc);
                 if (error) break;
             }
             if (error) {
@@ -169,6 +226,7 @@ async function runWorker(options, send) {
         status = stage === 'validation' ? 'invalid' : 'error';
         error = failure.code === 'ENGINE_CRASH' ? 'ENGINE_CRASH' : `${stage.toUpperCase()}_FAILED`;
     } finally {
+        eventLogRpc?.restore();
         failedStepTicks =
             (world?.report.ticksRun ?? 0) - Object.values(samples).reduce((sum, steps) => sum + steps.length, 0);
         if (world) {

@@ -20,6 +20,8 @@ startup phase before changing retry, timeout or teardown behavior.
   bound with a fresh automatic port. A caller-supplied port gets one attempt.
 - Use [storageAdapter.js](../../../src/lib/runtime/storageAdapter.js) for storage,
   pubsub and world operations. Extend this facade for new vendor interactions.
+  The internal `hashGetMany(key, fields)` delegates to `hmget` and returns
+  values in field order. Test the adapter boundary and rejected RPCs.
   `addBots` owns users, code and console subscriptions. Initial structures and
   controllers belong to materialization.
   Preserve the driver error marker when flattening pubsub console messages so

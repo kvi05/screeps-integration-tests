@@ -217,8 +217,16 @@ hooks. `run()` handles delays, profile export and finalization on exit.
 Manual `tick(n)` checks the hard limit on entry and skips throttling.
 
 Ticks are numbered from 0. The bot executes every tick, starting from the first.
-Metrics, `eventLog` and `predicate` are collected every tick (or with
-period `metrics.every` for metrics).
+Evaluate the stop predicate each tick. The `metrics.every` interval controls
+metric samples. Read room event logs after every engine step, before the next
+step can overwrite them.
+
+With `batchEventLogs` enabled, the tick observer reads configured room event
+logs through the storage adapter's internal `hashGetMany(key, fields)`
+capability. It preserves room order and parses each value independently.
+Empty room lists skip the read. A failed batch logs a tick warning and falls
+back to the existing per-room reads and diagnostics. The next tick can batch
+again. The public `world.getEventLog(room)` remains a single-room read.
 
 Tick semantics for the profiler are described in §6.
 

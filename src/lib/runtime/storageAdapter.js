@@ -15,6 +15,7 @@
  * - `db` — passthrough to `server.common.storage.db` (LokiJS collections)
  * - `env` — passthrough to `server.common.storage.env` (key-value storage)
  * - `pubsub` — passthrough to `server.common.storage.pubsub`
+ * - `hashGetMany(key, fields)` — read hash fields in the supplied order
  * - `world.reset()` — reset the server world
  * - `world.addRoom(name)` — create a room
  * - `world.getTerrain(name)` — get room terrain
@@ -33,6 +34,7 @@
  * @property {Object} db — passthrough to server.common.storage.db
  * @property {Object} env — passthrough to server.common.storage.env
  * @property {Object} pubsub — passthrough to server.common.storage.pubsub
+ * @property {(key: string, fields: string[]) => Promise<(string|null|undefined)[]>} hashGetMany
  * @property {WorldFacade} world
  * @property {() => import('child_process').ChildProcess[]} getProcesses
  * @property {ScreepsServer} _server — raw ScreepsServer
@@ -53,6 +55,7 @@
  * @property {(key: string, value: string) => Promise<void>} set
  * @property {(key: string, member: string) => Promise<void>} sadd
  * @property {(key: string, field: string) => Promise<string|null>} hget
+ * @property {(key: string, fields: string[]) => Promise<(string|null|undefined)[]>} hmget
  * @property {Object} keys
  */
 
@@ -87,6 +90,23 @@ function createStorageAdapter(server) {
         db,
         env,
         pubsub,
+
+        /**
+         * Read hash fields in order. Missing values are returned as supplied by
+         * storage. Reject transport failures and malformed responses so callers
+         * can choose a fallback. No resources are retained.
+         * @param {string} key
+         * @param {string[]} fields
+         * @returns {Promise<(string|null|undefined)[]>}
+         */
+        hashGetMany: async (key, fields) => {
+            if (fields.length === 0) return [];
+            const values = await env.hmget(key, fields);
+            if (!Array.isArray(values) || values.length !== fields.length) {
+                throw new Error('Invalid storage hmget response');
+            }
+            return values;
+        },
 
         world: {
             reset: () => server.world.reset(),

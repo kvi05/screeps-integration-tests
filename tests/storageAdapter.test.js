@@ -24,6 +24,7 @@ function createMockServer(overrides = {}) {
         set: jest.fn().mockResolvedValue(undefined),
         sadd: jest.fn().mockResolvedValue(undefined),
         hget: jest.fn().mockResolvedValue(null),
+        hmget: jest.fn().mockResolvedValue([]),
         keys: {
             MEMORY: 'memory_',
             ACTIVE_ROOMS: 'activeRooms',
@@ -67,6 +68,42 @@ function createMockServer(overrides = {}) {
 // ─── Factory ─────────────────────────────────────────────────────────────────
 
 describe('createStorageAdapter', () => {
+    describe('hashGetMany', () => {
+        it('returns aligned values from one backend call, preserving missing values', async () => {
+            const server = createMockServer();
+            const fields = ['W2N1', 'W0N1', 'W1N1'];
+            const values = ['[]', null, undefined];
+            server.common.storage.env.hmget.mockResolvedValue(values);
+            const adapter = createStorageAdapter(server);
+
+            await expect(adapter.hashGetMany('roomEventLog', fields)).resolves.toBe(values);
+            expect(server.common.storage.env.hmget).toHaveBeenCalledTimes(1);
+            expect(server.common.storage.env.hmget).toHaveBeenCalledWith('roomEventLog', fields);
+        });
+
+        it('skips the backend for an empty field list', async () => {
+            const server = createMockServer();
+            const adapter = createStorageAdapter(server);
+            await expect(adapter.hashGetMany('roomEventLog', [])).resolves.toEqual([]);
+            expect(server.common.storage.env.hmget).not.toHaveBeenCalled();
+        });
+
+        it('propagates backend errors', async () => {
+            const server = createMockServer();
+            const error = new Error('transport failed');
+            server.common.storage.env.hmget.mockRejectedValue(error);
+            await expect(createStorageAdapter(server).hashGetMany('roomEventLog', ['W0N1'])).rejects.toBe(error);
+        });
+
+        it.each([null, {}, [], ['[]', '[]']])('rejects malformed responses (%p)', async (response) => {
+            const server = createMockServer();
+            server.common.storage.env.hmget.mockResolvedValue(response);
+            await expect(createStorageAdapter(server).hashGetMany('roomEventLog', ['W0N1'])).rejects.toThrow(
+                'Invalid storage hmget response',
+            );
+        });
+    });
+
     it('returns an object with the correct structure', () => {
         const server = createMockServer();
         const adapter = createStorageAdapter(server);

@@ -135,9 +135,17 @@ For direct library calls, pass `optimizations: { batchEventLogs: true }` to
 created within a worker inherits the run settings for any omitted keys. Both
 headless and Viewer launches use fresh workers.
 
-These switches record the requested settings. The stock implementation uses
-the existing execution paths while the corresponding optimizations are being
-implemented. Benchmark reports distinguish requested and effective settings.
+With `batchEventLogs` enabled, each tick reads the configured rooms' event
+logs in one `hmget` call, in room order. No read is made for an empty room
+list. Each room's JSON is parsed separately. Missing, empty or malformed JSON
+produces an empty log for that room. If the batch RPC fails, the tick retries
+with individual room reads and their usual error handling. The next tick can
+batch again. The default remains `false`, which uses individual reads.
+`world.getEventLog(room)` continues to read the requested room directly.
+
+Other switches retain the existing execution paths until their optimizations
+are implemented. Benchmark reports distinguish requested and effective
+settings.
 
 ## CLI flags
 

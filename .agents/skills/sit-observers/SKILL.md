@@ -18,6 +18,11 @@ Use `tests/worldTick.test.js` to verify the order and sample numbers after resto
 - The engine replaces its room event log every tick. Read and accumulate each
   tick even when metric sampling is sparse. Preserve pre-tick ownership so a
   destroyed object's events can still be attributed after the tick.
+- With `batchEventLogs` enabled, read configured rooms in order using the
+  storage adapter's batch hash read. Skip empty room lists and parse each value
+  independently. Fall back to the existing per-room reads and diagnostics
+  when the batch RPC fails, for that tick only. Keep the public single-room
+  reader unchanged.
 - For a new metric update the room or bot collector in `metrics.js`, the shared
   sample type and its consumers. Use room names for room samples. Query a bot
   by user ID and record it by username. A missing user yields no bot sample.
