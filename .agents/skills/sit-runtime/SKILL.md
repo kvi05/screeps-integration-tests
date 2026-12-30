@@ -38,6 +38,12 @@ startup phase before changing retry, timeout or teardown behavior.
   the room scope explicit and preserve rejected RPC errors for orchestration.
   `addBots` owns users, code and console subscriptions. Initial structures and
   controllers belong to materialization.
+  Active code writes through storage invalidate enabled driver caches before
+  the RPC reply. Code publishers supply a higher timestamp for isolate
+  replacement. Each runner caches code and pending reads per user for its
+  storage connection. Use the existing runtime restart to clear entries and
+  clean up listeners on connection close. Keep Memory, segments and console
+  commands on their per-tick reads.
   Preserve the driver error marker when flattening pubsub console messages so
   report and Viewer classifiers retain error severity.
 - Follow `attachEngineWatch` through activation after `server.start()` and
@@ -66,3 +72,6 @@ For timing changes, use the [tick benchmark](../../../CONTRIBUTING.md#tick-perfo
 Its direct-engine path uses `initializeWorld` with the same room and bot inputs
 as the SIT path. Preserve the engine crash guard and time setup and disposal
 separately from ticks. Verify identical active rooms, game time and final bot Memory.
+For active-code changes, run the `runtime-code-change` scenario and the
+`code-cache` benchmark profile. Check cold, warm and post-update reads and
+compare full tick time only for paired runs with matching state.

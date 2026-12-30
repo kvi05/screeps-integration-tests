@@ -2,7 +2,7 @@
 
 const { parseOptions } = require('../scripts/benchmark-ticks');
 const { planSeries } = require('../scripts/benchmark/series');
-const { runSteps, summarizePhase, trackRoomObjectReads } = require('../scripts/benchmark/worker');
+const { runSteps, summarizePhase, trackRoomObjectReads, createCodeCacheProbe } = require('../scripts/benchmark/worker');
 
 test('the default baseline creates five fresh alternating pairs for both real workloads', () => {
     const options = parseOptions([]);
@@ -48,6 +48,94 @@ test('resolves requested optimizations before planning a benchmark', () => {
         viewerSingleSseSerialization: false,
     });
     expect(() => parseOptions(['--quick'], { SIT_OPT_BATCH_EVENT_LOGS: 'true' })).toThrow('SIT_OPT_BATCH_EVENT_LOGS');
+});
+
+test('code-cache profile creates fresh pairs with engine RPC V8 disabled', () => {
+    const options = parseOptions(['--profile', 'code-cache', '--runs', '2'], { SIT_OPT_ENGINE_RPC_V8: '1' });
+    const { matrix, trials } = planSeries(options);
+    expect(matrix.map(({ workload }) => workload)).toEqual([
+        'code-cache-small',
+        'code-cache-large',
+        'code-cache-multi',
+    ]);
+    expect(trials).toHaveLength(12);
+    expect(trials.map(({ variant }) => variant.id)).toEqual([
+        'uncached',
+        'cached',
+        'cached',
+        'uncached',
+        'uncached',
+        'cached',
+        'cached',
+        'uncached',
+        'uncached',
+        'cached',
+        'cached',
+        'uncached',
+    ]);
+    expect(trials.every(({ variant }) => variant.optimizations.engineRpcV8 === false)).toBe(true);
+    expect(trials.map(({ variant }) => variant.optimizations.engineCodeCache)).toEqual([
+        false,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+    ]);
+});
+
+test('code-cache rejects an external candidate checkout because variants share one checkout', () => {
+    expect(() => parseOptions(['--profile', 'code-cache', '--candidate', '.'])).toThrow(
+        'code-cache compares flags in one checkout',
+    );
+});
+
+test('code-cache probe consumes per-tick records once and aggregates several bots', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sit-code-probe-'));
+    const file = path.join(dir, 'probe.jsonl');
+    try {
+        fs.writeFileSync(
+            file,
+            '{"gameTime":10,"runtimeDataMs":4,"codeReads":1,"codeResponseBytes":120,"codeReadMs":2}\n',
+        );
+        const probe = createCodeCacheProbe(file);
+        expect(probe.read(10)).toEqual({
+            codeReads: 1,
+            codeResponseBytes: 120,
+            runtimeDataMs: 4,
+            codeReadMs: 2,
+            runtimeDataCalls: 1,
+        });
+        fs.appendFileSync(
+            file,
+            '{"gameTime":11,"runtimeDataMs":6,"codeReads":0,"codeResponseBytes":0,"codeReadMs":0}\n{"gameTime":11,"runtimeDataMs":7,"codeReads":0,"codeResponseBytes":0,"codeReadMs":0}\n',
+        );
+        expect(probe.read(11)).toEqual({
+            codeReads: 0,
+            codeResponseBytes: 0,
+            runtimeDataMs: 13,
+            codeReadMs: 0,
+            runtimeDataCalls: 2,
+        });
+        expect(probe.read(11)).toEqual({
+            codeReads: 0,
+            codeResponseBytes: 0,
+            runtimeDataMs: 0,
+            codeReadMs: 0,
+            runtimeDataCalls: 0,
+        });
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('event log pairs alternate only the room event log switch', () => {

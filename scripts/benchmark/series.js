@@ -93,6 +93,19 @@ function planSeries(options) {
                     })),
                 };
             }
+            if (profile === 'code-cache') {
+                return {
+                    key: `${profile}/${workload}`,
+                    workload,
+                    metrics: { rooms: false, bots: false, every: 0 },
+                    variants: [false, true].map((engineCodeCache) => ({
+                        id: engineCodeCache ? 'cached' : 'uncached',
+                        mode: 'headless',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, engineCodeCache, engineRpcV8: false },
+                    })),
+                };
+            }
             const every = setting;
             const key = `${profile}/${workload}${profile === 'room-observations' ? `/metrics-${every || 'off'}` : ''}`;
             const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
@@ -188,6 +201,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         optimizations: variant.optimizations ?? options.optimizations,
         measureEventLogRpc: options.profile === 'event-logs',
         measureRoomObservations: ['room-observations', 'viewer-objects'].includes(options.profile),
+        measureCodeCache: options.profile === 'code-cache',
     };
     let runDir;
     let viewer;
@@ -259,13 +273,15 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         ...(group.clientCount === undefined ? {} : { clientCount: group.clientCount }),
         pair,
         scenario,
-        expectedTicks: 1 + options.warmup + options.ticks,
+        expectedTicks: 1 + options.warmup + options.ticks + (options.profile === 'code-cache' ? 1 : 0),
         optimizations: {
             requested: workerOptions.optimizations,
             effective:
                 variant.frameworkRoot === ROOT && result.completedTicks > 0
                     ? {
                           ...LEGACY_OPTIMIZATIONS,
+                          engineCodeCache: workerOptions.optimizations.engineCodeCache,
+                          engineRpcV8: workerOptions.optimizations.engineRpcV8,
                           batchEventLogs: variant.mode !== 'engine' && workerOptions.optimizations.batchEventLogs,
                           batchRoomObservations:
                               variant.mode !== 'engine' && workerOptions.optimizations.batchRoomObservations,

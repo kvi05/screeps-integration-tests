@@ -60,7 +60,7 @@ async function launchWorker({
         child = fork(workerPath, [], {
             cwd: runDir,
             stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-            execArgv: [],
+            execArgv: options?.measureCodeCache ? ['--require', path.join(__dirname, 'codeCacheProbe.js')] : [],
             detached: process.platform !== 'win32',
         });
     } catch {

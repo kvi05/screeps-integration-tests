@@ -89,6 +89,12 @@ with scripts enabled and verify both checkout and packed installations. See
 [engine installation](./CONTRIBUTING.md#engine-installation). Preserve independent
 disabled paths and include the driver bundle hash in snapshot compatibility.
 
+With `engineCodeCache`, the runner owns active-code entries and pending loads per
+user per storage connection. Invalidate writes at storage before acknowledging
+them, discard superseded reads, clear entries on runtime restart and release
+subscriptions on connection close. The disabled path reads `users.code` every
+tick. Preserve the driver's timestamp, Memory, segments and console handling.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

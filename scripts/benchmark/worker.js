@@ -1,6 +1,7 @@
 'use strict';
 
 const childProcess = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { buildWorkload } = require('./workloads');
@@ -26,7 +27,16 @@ function openEngineWorld(frameworkRoot, options, onTickTimings) {
 }
 
 function summarizePhase(steps) {
-    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs', 'eventLogRpcMs', 'roomObjectReadMs'];
+    const fields = [
+        'serverMs',
+        'observationsMs',
+        'afterTickMs',
+        'finalizeMs',
+        'eventLogRpcMs',
+        'roomObjectReadMs',
+        'runtimeDataMs',
+        'codeReadMs',
+    ];
     const detail = Object.fromEntries(
         fields
             .filter((field) => steps.some((step) => Object.hasOwn(step, field)))
@@ -43,7 +53,43 @@ function summarizePhase(steps) {
         phase.roomObjectReads = steps.reduce((sum, step) => sum + step.roomObjectReads, 0);
         phase.roomObjectResponseBytes = steps.reduce((sum, step) => sum + step.roomObjectResponseBytes, 0);
     }
+    if (steps.some((step) => Object.hasOwn(step, 'codeReads'))) {
+        phase.codeReads = steps.reduce((sum, step) => sum + step.codeReads, 0);
+        phase.codeResponseBytes = steps.reduce((sum, step) => sum + step.codeResponseBytes, 0);
+        phase.runtimeDataCalls = steps.reduce((sum, step) => sum + step.runtimeDataCalls, 0);
+    }
     return phase;
+}
+
+/** Reads the engine preload's append-only, per-runtimeData.get measurements. */
+function createCodeCacheProbe(filePath) {
+    let offset = 0;
+    return {
+        read(gameTime) {
+            let contents;
+            try {
+                contents = fs.readFileSync(filePath, 'utf8');
+            } catch (error) {
+                if (error.code === 'ENOENT')
+                    return { codeReads: 0, codeResponseBytes: 0, runtimeDataMs: 0, codeReadMs: 0, runtimeDataCalls: 0 };
+                throw error;
+            }
+            const appended = contents.slice(offset);
+            offset = contents.length;
+            const records = appended
+                .split(/\r?\n/)
+                .filter(Boolean)
+                .map((line) => JSON.parse(line));
+            const matching = records.filter((record) => record.gameTime === gameTime);
+            return {
+                codeReads: matching.reduce((sum, record) => sum + record.codeReads, 0),
+                codeResponseBytes: matching.reduce((sum, record) => sum + record.codeResponseBytes, 0),
+                runtimeDataMs: matching.reduce((sum, record) => sum + record.runtimeDataMs, 0),
+                codeReadMs: matching.reduce((sum, record) => sum + record.codeReadMs, 0),
+                runtimeDataCalls: matching.length,
+            };
+        },
+    };
 }
 
 /** Times rooms.objects reads and estimates returned JSON payload size per tick. */
@@ -124,7 +170,7 @@ function trackEventLogRpc(env) {
 }
 
 /** Times only the call to advance the world. Checkpoints and validation stay outside the samples. */
-async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc, roomObjectReads) {
+async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc, roomObjectReads, afterStep) {
     for (let i = 0; i < count; i++) {
         const tick = world.report.ticksRun;
         timing.latest = null;
@@ -145,7 +191,8 @@ async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc, ro
         if (world.report.errors.length) return 'BOT_ERROR';
         if (world.report.frameworkWarnings.length) return 'OBSERVATION_ERROR';
         if (timing.required && !timing.latest) return 'DETAILED_TIMING_UNAVAILABLE';
-        steps.push({ stepMs, ...timing.latest, ...rpcSample, ...roomObjectSample });
+        const codeSample = afterStep ? await afterStep() : undefined;
+        steps.push({ stepMs, ...timing.latest, ...rpcSample, ...roomObjectSample, ...codeSample });
         if ((i + 1) % 25 === 0) checkpoint();
     }
     return null;
@@ -185,6 +232,7 @@ async function runWorker(options, send) {
     let world;
     let eventLogRpc;
     let roomObjectReads;
+    let codeCacheProbe;
     let inputs;
     let validation;
     let stage = 'setup';
@@ -206,7 +254,11 @@ async function runWorker(options, send) {
 
     try {
         const load = buildWorkload({ workload, bundlePath, frameworkRoot });
-        inputs = { ...load.inputs, metrics };
+        inputs = {
+            ...load.inputs,
+            metrics,
+            ...(options.measureCodeCache ? { benchmarkSettings: { runnerThreads: 1 } } : {}),
+        };
         const worldOptions = {
             ...load.worldOptions,
             cacheDir: path.resolve('cache'),
@@ -243,15 +295,42 @@ async function runWorker(options, send) {
             if (options.measureEventLogRpc) eventLogRpc = trackEventLogRpc(world.server.common.storage.env);
             if (options.measureRoomObservations)
                 roomObjectReads = trackRoomObjectReads(world.server.common.storage.db['rooms.objects']);
+            if (options.measureCodeCache)
+                codeCacheProbe = createCodeCacheProbe(path.join(process.cwd(), 'code-cache-probe.jsonl'));
             const startingGameTime = await load.readGameTime(world);
-            for (const [phase, count] of [
+            const readCodeSample = codeCacheProbe
+                ? async () => {
+                      const sample = codeCacheProbe.read((await load.readGameTime(world)) - 1);
+                      if (sample.runtimeDataCalls !== Object.keys(world.bots || {}).length) {
+                          throw new Error('Code-cache probe missed one or more bot runtime data reads');
+                      }
+                      return sample;
+                  }
+                : undefined;
+            const phasePlan = [
                 ['first', 1],
                 ['warmup', warmup],
+                ...(codeCacheProbe ? [['postUpdate', 1]] : []),
                 ['measured', ticks],
-            ]) {
+            ];
+            for (const [phase, count] of phasePlan) {
+                if (phase === 'postUpdate') {
+                    stage = 'code-update';
+                    await updateBenchmarkCode(world);
+                    samples.postUpdate = [];
+                }
                 stage = phase;
                 checkpoint();
-                error = await runSteps(world, count, samples[phase], timing, checkpoint, eventLogRpc, roomObjectReads);
+                error = await runSteps(
+                    world,
+                    count,
+                    samples[phase],
+                    timing,
+                    checkpoint,
+                    eventLogRpc,
+                    roomObjectReads,
+                    readCodeSample,
+                );
                 if (error) break;
             }
             if (error) {
@@ -261,7 +340,37 @@ async function runWorker(options, send) {
                 checkpoint();
                 const validationStart = performance.now();
                 try {
-                    validation = await load.validate(world, 1 + warmup + ticks, startingGameTime);
+                    validation = await load.validate(
+                        world,
+                        1 + warmup + ticks + (options.measureCodeCache ? 1 : 0),
+                        startingGameTime,
+                    );
+                    if (options.measureCodeCache) {
+                        const botCount = Object.keys(world.bots || {}).length;
+                        const warmReadsPerTick = options.optimizations.engineCodeCache ? 0 : botCount;
+                        const codeCacheBehavior = {};
+                        for (const [phase, count] of phasePlan) {
+                            const cold = phase === 'first' || phase === 'postUpdate';
+                            const expectedReads = count * (cold ? botCount : warmReadsPerTick);
+                            const codeReads = samples[phase].reduce((sum, step) => sum + step.codeReads, 0);
+                            const codeResponseBytes = samples[phase].reduce(
+                                (sum, step) => sum + step.codeResponseBytes,
+                                0,
+                            );
+                            const validBytes = expectedReads === 0 ? codeResponseBytes === 0 : codeResponseBytes > 0;
+                            if (codeReads !== expectedReads || !validBytes) {
+                                throw new Error('Active code-cache behavior did not match the resolved switch');
+                            }
+                            codeCacheBehavior[phase] = { codeReads, codeResponseBytes, expectedReads };
+                        }
+                        for (const username of Object.keys(world.bots || {})) {
+                            const memory = await world.readMemory(username);
+                            if (memory.benchmarkCodeRevision !== 2)
+                                throw new Error('Updated benchmark code did not execute');
+                        }
+                        validation.codeUpdateChecked = true;
+                        validation.codeCacheBehavior = codeCacheBehavior;
+                    }
                     if (options.measureRoomObservations && validation.valid) {
                         validation.roomReport = {
                             finalRcl: Object.fromEntries(
@@ -305,6 +414,21 @@ async function runWorker(options, send) {
     return { ...progress(), stage: status === 'ok' ? 'complete' : stage, status, error, validation };
 }
 
+async function updateBenchmarkCode(world) {
+    const collection = world.server.common.storage.db['users.code'];
+    for (const bot of Object.values(world.bots || {})) {
+        const code = await collection.findOne({ $and: [{ user: bot.id }, { activeWorld: true }] });
+        if (!code) throw new Error('Active benchmark code record is missing');
+        const modules = { ...(code.modules || {}) };
+        const original = modules.main || '';
+        modules.main = `${original}\nmodule.exports.loop = function () { Memory.benchmarkTick = Game.time; Memory.benchmarkCodeRevision = 2; };`;
+        await collection.update(
+            { _id: code._id },
+            { $set: { modules, timestamp: Math.max(Date.now(), Number(code.timestamp || 0) + 1) } },
+        );
+    }
+}
+
 if (require.main === module) {
     function send(message) {
         if (process.connected) process.send(message, () => {});
@@ -323,4 +447,10 @@ if (require.main === module) {
     });
 }
 
-module.exports = { runWorker, runSteps, summarizePhase, trackRoomObjectReads };
+module.exports = {
+    runWorker,
+    runSteps,
+    summarizePhase,
+    trackRoomObjectReads,
+    createCodeCacheProbe,
+};

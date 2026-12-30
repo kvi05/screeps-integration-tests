@@ -57,6 +57,9 @@ describe('benchmark workloads', () => {
             'synthetic-1room',
             'synthetic-25rooms',
             'dense-25rooms',
+            'code-cache-small',
+            'code-cache-large',
+            'code-cache-multi',
         ]);
         expect(buildWorkload({ workload: 'simple-1room' }).inputs.roomCount).toBe(1);
         expect(buildWorkload({ workload: 'simple-25rooms' }).inputs.botCount).toBe(1);
@@ -68,6 +71,18 @@ describe('benchmark workloads', () => {
         expect(syntheticSource).not.toContain('/* deterministic synthetic bundle payload');
         const dense = buildWorkload({ workload: 'dense-25rooms' });
         expect(dense.worldOptions.bots).toHaveLength(4);
+        expect(buildWorkload({ workload: 'code-cache-small' }).inputs).toMatchObject({ roomCount: 1, botCount: 1 });
+        expect(buildWorkload({ workload: 'code-cache-small' }).inputs.bundleBytes).toBeLessThan(1024);
+        expect(buildWorkload({ workload: 'code-cache-large' }).inputs).toMatchObject({
+            roomCount: 1,
+            botCount: 1,
+            bundleBytes: 1536 * 1024,
+        });
+        expect(buildWorkload({ workload: 'code-cache-multi' }).inputs).toMatchObject({
+            roomCount: 25,
+            botCount: 4,
+            dense: true,
+        });
         expect(dense.inputs.objectCounts).toMatchObject({ structuresPerRoom: 29, creepsPerRoom: 6, sourcesPerRoom: 2 });
         const viewer100 = buildWorkload({ workload: 'viewer-100objects-1room' });
         const viewer25 = buildWorkload({ workload: 'simple-25rooms' });

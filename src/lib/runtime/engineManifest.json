@@ -75,6 +75,84 @@
                     }
                 ]
             }
+        },
+        "@screeps/common": {
+            "lib/rpc.js": {
+                "sha256": "cf139c95f6265bc29c4652421f2dd0af5949f736253b5c808d4433a10c04357d",
+                "origin": "SIT T-0013, against https://github.com/screeps/common (@screeps/common 2.16.1).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "        this.pubsub.addListener(channelToSubscribe, (channel, ...args) => {\n            callback.apply({channel}, args);\n        });",
+                        "to": "        const listener = (channel, ...args) => callback.apply({channel}, args);\n        this.pubsub.addListener(channelToSubscribe, listener);\n        return () => this.pubsub.removeListener(channelToSubscribe, listener);"
+                    }
+                ]
+            },
+            "lib/storage.js": {
+                "sha256": "8224cfe69e0800c9c69a99b01f43974b675ab757fc173ae887e565e995e13ea4",
+                "origin": "SIT T-0013, against https://github.com/screeps/common (@screeps/common 2.16.1).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "        subscribe(channel, cb) {\n            rpcClient.subscribe(channel, cb);\n        }",
+                        "to": "        subscribe(channel, cb) {\n            rpcClient.subscribe(channel, cb);\n        },\n        sitWatchCode(invalidate, disconnect) {\n            if (socket.destroyed) throw new Error('Storage connection closed');\n            const stopCode = rpcClient.subscribe('sit:codeChanged', invalidate);\n            const stopRestart = rpcClient.subscribe(exports.pubsub.keys.RUNTIME_RESTART, () => invalidate());\n            const stop = () => {\n                socket.removeListener('close', stop);\n                stopCode();\n                stopRestart();\n                disconnect();\n            };\n            socket.once('close', stop);\n            return stop;\n        }"
+                    }
+                ]
+            }
+        },
+        "@screeps/driver": {
+            "lib/runtime/data.js": {
+                "sha256": "3977ebb57cbd08a3a801d1e82f7f08615c73a61f63dd0e22dbac901d9898c5cc",
+                "origin": "SIT T-0013, against https://github.com/screeps/driver (@screeps/driver 5.3.0).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "function getCachedMarketOrders(gameTime) {",
+                        "to": "const codeCacheEnabled = process.env.SIT_OPT_ENGINE_CODE_CACHE === '1';\nlet codeCache;\n\nfunction getActiveCode(userId) {\n    const collection = db['users.code'];\n    if (!codeCacheEnabled) {\n        return collection.findOne({$and: [{user: userId}, {activeWorld: true}]});\n    }\n    if (codeCache?.collection !== collection) {\n        codeCache?.stop();\n        const scope = {collection, entries: new Map(), closed: false};\n        scope.stop = common.storage.pubsub.sitWatchCode((users) => {\n            if (users) {\n                for (const user of users) scope.entries.delete(user);\n            } else {\n                scope.entries.clear();\n            }\n        }, () => {\n            scope.closed = true;\n            scope.entries.clear();\n            if (codeCache === scope) codeCache = undefined;\n        });\n        codeCache = scope;\n    }\n    return loadActiveCode(codeCache, userId);\n}\n\nfunction loadActiveCode(scope, userId) {\n    if (scope.closed) return q.reject(new Error('Storage connection closed'));\n    const {entries, collection} = scope;\n    if (entries.has(userId)) return entries.get(userId);\n\n    // Invalidation removes the promise itself, so a superseded read cannot\n    // fill the cache again. Its callers join a read for the current generation.\n    const loading = q.when()\n        .then(() => collection.findOne({$and: [{user: userId}, {activeWorld: true}]}))\n        .then((record) => {\n            if (entries.get(userId) !== loading) return loadActiveCode(scope, userId);\n            return record;\n        }, (error) => {\n            if (entries.get(userId) !== loading) return loadActiveCode(scope, userId);\n            entries.delete(userId);\n            throw error;\n        });\n    entries.set(userId, loading);\n    return loading;\n}\n\nfunction getCachedMarketOrders(gameTime) {"
+                    },
+                    {
+                        "from": "                db['users.code'].findOne({$and: [{user: userId}, {activeWorld: true}]}),",
+                        "to": "                getActiveCode(userId),"
+                    },
+                    {
+                        "from": "            var modules = result[1] && result[1].modules || {};\n            for(var key in modules) {",
+                        "to": "            var modules = result[1] && result[1].modules || {};\n            // Module name decoding mutates the object. Keep cached storage data private.\n            if (codeCacheEnabled) modules = {...modules};\n            for(var key in modules) {"
+                    }
+                ]
+            }
+        },
+        "@screeps/storage": {
+            "lib/db.js": {
+                "sha256": "50b8456fc19b5ad31d4a4c7fc79a46da62dabbe41847e485ef1792be36d3f262",
+                "origin": "SIT T-0013, against https://github.com/screeps/storage (@screeps/storage 5.1.4).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "module.exports = {\n\n    dbRequest(collectionName, method, argsArray, cb) {",
+                        "to": "const codeCacheEnabled = process.env.SIT_OPT_ENGINE_CODE_CACHE === '1';\n\nfunction notifyCodeChange(cb, users) {\n    return (error, result) => {\n        if (error || !users || users.size) {\n            require('./pubsub').publish('sit:codeChanged', error || !users ? null : [...users]);\n        }\n        cb(error, result);\n    };\n}\n\nmodule.exports = {\n\n    dbRequest(collectionName, method, argsArray, cb) {\n        if (codeCacheEnabled && collectionName === 'users.code' &&\n            (method === 'insert' || method === 'removeWhere' || method === 'clear')) {\n            const users = method === 'insert'\n                ? new Set([].concat(argsArray[0]).map(doc => doc && doc.user))\n                : undefined;\n            cb = notifyCodeChange(cb, users);\n        }"
+                    },
+                    {
+                        "from": "    dbUpdate(collectionName, query, update, params, cb) {",
+                        "to": "    dbUpdate(collectionName, query, update, params, cb) {\n        const codeUsers = codeCacheEnabled && collectionName === 'users.code' ? new Set() : null;\n        if (codeUsers) cb = notifyCodeChange(cb, codeUsers);"
+                    },
+                    {
+                        "from": "                result.forEach(doc => {\n                    updateDocument(doc, update);\n                    collection.update(doc);",
+                        "to": "                result.forEach(doc => {\n                    codeUsers?.add(doc.user);\n                    updateDocument(doc, update);\n                    codeUsers?.add(doc.user);\n                    collection.update(doc);"
+                    },
+                    {
+                        "from": "                genId(item);\n                collection.insert(item);\n                cb(null, {inserted: 1});",
+                        "to": "                genId(item);\n                codeUsers?.add(item.user);\n                collection.insert(item);\n                cb(null, {inserted: 1});"
+                    },
+                    {
+                        "from": "    dbBulk(collectionName, bulk, cb) {",
+                        "to": "    dbBulk(collectionName, bulk, cb) {\n        if (codeCacheEnabled && collectionName === 'users.code') cb = notifyCodeChange(cb);"
+                    },
+                    {
+                        "from": "    dbResetAllData(cb) {",
+                        "to": "    dbResetAllData(cb) {\n        if (codeCacheEnabled) cb = notifyCodeChange(cb);"
+                    }
+                ]
+            }
         }
     }
 }

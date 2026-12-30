@@ -179,6 +179,7 @@ contains the machine, revisions, settings and individual measurements.
 | `viewer`            | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling.                                              |
 | `viewer-objects`    | Paired Viewer runs with shared `rooms.objects` reads disabled/enabled, one loopback SSE client, and matched 100-object workloads in 1/25 rooms.  |
 | `viewer-sse`        | Paired Viewer runs with shared SSE frame serialization disabled/enabled. Uses 1/25 rooms with zero, one and three loopback clients.              |
+| `code-cache`        | Paired headless runs with active code caching off/on and JSON RPC. Uses a small module, a 1.5 MiB module and a four-bot world.                   |
 | `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                          |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
@@ -193,8 +194,18 @@ node scripts/benchmark-ticks.js --profile room-observations --runs 5 --output ti
 node scripts/benchmark-ticks.js --profile viewer --workload simple-25rooms --quick
 node scripts/benchmark-ticks.js --profile viewer-objects --runs 3 --warmup 6 --ticks 40 --output ticks-viewer-objects.json
 node scripts/benchmark-ticks.js --profile viewer-sse --runs 3 --warmup 4 --ticks 25 --output ticks-viewer-sse.json
+node scripts/benchmark-ticks.js --profile code-cache --runs 5 --warmup 10 --ticks 50 --output ticks-code-cache.json
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
+
+The `code-cache` profile reports first, warmup, post-update and measured ticks
+separately. A probe in the engine runner records `users.code` RPC counts,
+response frame bytes, read time and runtime data assembly time. Each run
+updates the active modules through storage after warmup and checks that every
+bot continues with the new code and its previous Memory. Paired comparisons
+use matching game state and full headless tick times. The probe runs bots
+sequentially within the runner to avoid a cold-start race in the vendor's
+accessible-room cache. Storage, runner and processor remain separate processes.
 
 The `room-observations` profile keeps `batchEventLogs` at the resolved
 `SIT_OPT_BATCH_EVENT_LOGS` setting for every variant. It pairs the

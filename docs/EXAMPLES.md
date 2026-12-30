@@ -412,6 +412,13 @@ async function run(opts = {}) {
 > - Without `dispose`, the mockup server leaks between subtests.
 > - Constants are reused; per-test variations via copying / spread.
 
+### Replacing active bot code
+
+The [runtime-code-change scenario](../examples/scenarios/runtime-code-change.scenario.js)
+exercises active code replacement with the engine cache enabled. It verifies
+that updated code can read prior Memory and that the next world starts fresh.
+Run it with `npm run test:integration -- --only runtime-code-change`.
+
 ## Related documents
 
 - [GETTING-STARTED.md](./GETTING-STARTED.md) — quick start

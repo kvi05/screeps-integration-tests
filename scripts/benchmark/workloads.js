@@ -13,8 +13,12 @@ const IDS = Object.freeze([
     'synthetic-1room',
     'synthetic-25rooms',
     'dense-25rooms',
+    'code-cache-small',
+    'code-cache-large',
+    'code-cache-multi',
 ]);
 const SYNTHETIC_BYTES = 1024 * 1024;
+const CODE_CACHE_LARGE_BYTES = 1536 * 1024;
 
 function roomName(index) {
     return `W${Math.floor(index / 10)}N${index % 10}`;
@@ -50,9 +54,9 @@ function syntheticParts() {
     };
 }
 
-function syntheticBundle() {
+function syntheticBundle(bytes = SYNTHETIC_BYTES) {
     const { header, footer } = syntheticParts();
-    return header + 'x'.repeat(SYNTHETIC_BYTES - Buffer.byteLength(header) - Buffer.byteLength(footer)) + footer;
+    return header + 'x'.repeat(bytes - Buffer.byteLength(header) - Buffer.byteLength(footer)) + footer;
 }
 
 function makeRoom(name, dense, extraRoadCount = 0) {
@@ -155,20 +159,24 @@ async function readTick(world) {
  */
 function buildWorkload({ workload, bundlePath }) {
     if (!IDS.includes(workload)) throw new Error(`Unknown workload '${workload}'. Choose: ${IDS.join(', ')}`);
-    const roomCount = workload.endsWith('1room') ? 1 : 25;
-    const dense = workload === 'dense-25rooms';
+    const codeCache = workload.startsWith('code-cache-');
+    const roomCount =
+        workload.endsWith('1room') || workload === 'code-cache-small' || workload === 'code-cache-large' ? 1 : 25;
+    const dense = workload === 'dense-25rooms' || workload === 'code-cache-multi';
     const viewerRoadCount = workload === 'viewer-100objects-1room' ? 96 : 0;
-    const synthetic = workload.startsWith('synthetic-');
+    const synthetic = workload.startsWith('synthetic-') || workload === 'code-cache-large';
+    const codeCacheMulti = workload === 'code-cache-multi';
+    const syntheticBytes = workload === 'code-cache-large' ? CODE_CACHE_LARGE_BYTES : SYNTHETIC_BYTES;
     const code = bundlePath
         ? fs.readFileSync(path.resolve(bundlePath), 'utf8')
         : synthetic
-          ? syntheticBundle()
+          ? syntheticBundle(codeCache ? syntheticBytes : SYNTHETIC_BYTES)
           : dense
             ? denseBundle()
             : simpleBundle();
     const { header, footer } = syntheticParts();
     const rooms = Array.from({ length: roomCount }, (_, i) => roomName(i));
-    const botCount = dense ? 4 : 1;
+    const botCount = dense || codeCacheMulti ? 4 : 1;
     const bots = Array.from({ length: botCount }, (_, i) => ({
         username: `benchmark-${i + 1}`,
         rooms: rooms.filter((_room, roomIndex) => roomIndex % botCount === i),
@@ -187,7 +195,7 @@ function buildWorkload({ workload, bundlePath }) {
         dense,
         bundleBytes: Buffer.byteLength(code),
         syntheticPayloadBytes:
-            synthetic && !bundlePath ? SYNTHETIC_BYTES - Buffer.byteLength(header) - Buffer.byteLength(footer) : null,
+            synthetic && !bundlePath ? syntheticBytes - Buffer.byteLength(header) - Buffer.byteLength(footer) : null,
         localBundle: Boolean(bundlePath),
         objectCounts: {
             rooms: roomCount,

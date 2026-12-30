@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configure nine independent optimization switches through config, environment
   variables or direct world options. See [configuration](./docs/CONFIG.md#optimization-switches).
 
+- Opt in to caching active bot code in the engine runner with `engineCodeCache`.
+  Code updates invalidate cached reads while Memory and console commands continue
+  through the usual tick path.
+
 - Opt in to batched per-tick room event log reads with `batchEventLogs`.
   Failed batch reads fall back to individual room reads for the current tick.
 

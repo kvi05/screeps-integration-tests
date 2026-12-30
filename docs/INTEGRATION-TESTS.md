@@ -297,6 +297,16 @@ scoping for engine settings.
 - `bots` — array of `{ username, rooms, modules?, profiling? }`;
 - per-bot profiling: `b.profiling ?? opts.profiling ?? false`.
 
+The optional engine code cache belongs to the driver's runner and is scoped to
+one storage connection. It shares pending active-code reads for a user and
+retries superseded reads against the current entry. The storage role publishes
+invalidation after writes and before sending the RPC reply. The watcher takes
+an invalidation callback receiving user IDs or `null` for a full clear, and a
+disconnect callback. It returns a disposer and throws when the socket is
+already closed. Runtime restart clears all entries and socket closure disposes
+the subscription. SIT registers code through the same storage RPCs as later
+code updates.
+
 More about multi-room modeling — [MULTI-ROOM-GUIDE.md](./MULTI-ROOM-GUIDE.md).
 
 ## 4. Stop condition (until)

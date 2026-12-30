@@ -107,8 +107,8 @@ Each switch is independent. All default to `false`. Set boolean values in
 `optimizations`, or use the corresponding environment variable with the string
 `0` (off) or `1` (on). Other environment values are errors.
 The installed mockup passes engine switches to its roles when they start.
-The current engine patch covers switch transport. The five engine optimizations
-use the legacy execution paths until their individual patches are implemented.
+The installed engine patches implement `engineCodeCache`. The remaining engine
+switches are reserved for later patches.
 
 | Config key                     | Environment variable                      |
 | ------------------------------ | ----------------------------------------- |
@@ -180,6 +180,16 @@ The switch defaults to `false` and resolves independently from
 `viewerSharedObjectRead`.
 
 Benchmark reports distinguish requested and effective settings.
+
+With `engineCodeCache` enabled, each runner reuses the active code and its
+timestamp per user for the lifetime of its storage connection. Code mutations
+invalidate affected entries before storage acknowledges the write. Bulk writes,
+deletions and resets may invalidate the entire cache. Runtime restart clears
+the cache, and runner shutdown or a closed storage connection removes its
+subscriptions. Each tick still reads Memory, segments and console commands and
+copies the runtime payload into the isolate. Code publishers should supply a
+higher timestamp to trigger the driver's isolate reset. With the switch off,
+the runner reads active code from storage on every tick.
 
 ## CLI flags
 
