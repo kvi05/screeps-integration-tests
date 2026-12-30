@@ -322,6 +322,102 @@ describe('beforeTick — stepping from running', () => {
 // ─── afterTick ──────────────────────────────────────────────────────────────
 
 describe('afterTick', () => {
+    function setupCapture(viewerSharedObjectRead) {
+        const interceptor = createViewerInterceptor({
+            scenarioPath: '/t.js',
+            optimizations: { viewerSharedObjectRead },
+            replayBuffer: 2,
+        });
+        const ctx = makeCtx(5);
+        const roomObjects = [{ _id: 'road', type: 'road', room: 'W0N1', x: 2, y: 3, nextDecayTime: 50 }];
+        const find = jest.fn().mockResolvedValue(roomObjects);
+        ctx.adapter.db = { 'rooms.objects': { find } };
+        ctx.adapter.world = { getTerrain: async () => ({ get: () => 0 }) };
+        ctx.adapter.env = { set: jest.fn(), del: jest.fn() };
+        const { collectSnapshot } = require('../src/lib/observers/snapshot');
+        const actualSnapshot = jest.requireActual('../src/lib/observers/snapshot').collectSnapshot;
+        return { interceptor, ctx, roomObjects, find, collectSnapshot, actualSnapshot };
+    }
+
+    it.each([
+        [false, 2],
+        [true, 1],
+    ])('uses the expected number of object reads (shared=%s)', async (shared, expectedReads) => {
+        const { interceptor, ctx, roomObjects, find, collectSnapshot, actualSnapshot } = setupCapture(shared);
+        collectSnapshot.mockImplementationOnce(actualSnapshot);
+
+        await interceptor.afterTick(ctx);
+
+        expect(find.mock.calls).toEqual(Array.from({ length: expectedReads }, () => [{}]));
+        expect(sendMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'viewer:frame',
+                gameTime: 5,
+                objects: [{ _id: 'road', type: 'road', room: 'W0N1', x: 2, y: 3 }],
+            }),
+        );
+        expect(ctx.adapter.env.set).toHaveBeenCalledWith('sit:snap:5', JSON.stringify(roomObjects));
+        expect(ctx.adapter.env.del).toHaveBeenCalledWith('sit:snap:3');
+    });
+
+    it.each([
+        ['a rejected read', new Error('storage offline'), 'storage offline'],
+        ['an invalid response', null, 'Expected an array of room objects'],
+    ])('skips both captures after %s and continues sending Memory and later frames', async (_, result, message) => {
+        const { interceptor, ctx, find, collectSnapshot, actualSnapshot } = setupCapture(true);
+        if (result instanceof Error) find.mockRejectedValueOnce(result);
+        else find.mockResolvedValueOnce(result);
+        ctx.bots = { one: { id: 'a' } };
+
+        await interceptor.afterTick(ctx);
+
+        expect(find).toHaveBeenCalledTimes(1);
+        expect(ctx.adapter.env.set).not.toHaveBeenCalled();
+        expect(ctx.adapter.env.del).toHaveBeenCalledWith('sit:snap:3');
+        expect(sendMock.mock.calls.map(([msg]) => msg.type)).toEqual(['viewer:snapshot-error', 'viewer:memory']);
+        expect(sendMock).toHaveBeenCalledWith({ type: 'viewer:snapshot-error', error: `Tick 5: ${message}` });
+        expect(sendMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'viewer:memory', tick: 5 }));
+
+        collectSnapshot.mockImplementationOnce(actualSnapshot);
+        await interceptor.afterTick({ ...ctx, tickNum: 6 });
+        expect(sendMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'viewer:frame', gameTime: 6 }));
+        expect(ctx.adapter.env.set).toHaveBeenCalledWith('sit:snap:6', expect.any(String));
+    });
+
+    it('can still save rewind data if the separate frame read fails', async () => {
+        const { interceptor, ctx, roomObjects, find, collectSnapshot, actualSnapshot } = setupCapture(false);
+        find.mockRejectedValueOnce(new Error('frame read failed'));
+        collectSnapshot.mockImplementationOnce(actualSnapshot);
+
+        await interceptor.afterTick(ctx);
+
+        expect(find.mock.calls).toEqual([[{}], [{}]]);
+        expect(sendMock).toHaveBeenCalledWith({ type: 'viewer:snapshot-error', error: 'Tick 5: frame read failed' });
+        expect(ctx.adapter.env.set).toHaveBeenCalledWith('sit:snap:5', JSON.stringify(roomObjects));
+    });
+
+    it('saves rewind data even when frame construction fails after a shared read', async () => {
+        const { interceptor, ctx, roomObjects, find, collectSnapshot } = setupCapture(true);
+        collectSnapshot.mockRejectedValueOnce(new Error('frame failed'));
+
+        await interceptor.afterTick(ctx);
+
+        expect(find).toHaveBeenCalledTimes(1);
+        expect(sendMock).toHaveBeenCalledWith({ type: 'viewer:snapshot-error', error: 'Tick 5: frame failed' });
+        expect(ctx.adapter.env.set).toHaveBeenCalledWith('sit:snap:5', JSON.stringify(roomObjects));
+    });
+
+    it('sends the frame even when rewind storage fails after a shared read', async () => {
+        const { interceptor, ctx, find, collectSnapshot, actualSnapshot } = setupCapture(true);
+        collectSnapshot.mockImplementationOnce(actualSnapshot);
+        ctx.adapter.env.set.mockRejectedValueOnce(new Error('rewind write failed'));
+
+        await interceptor.afterTick(ctx);
+
+        expect(find).toHaveBeenCalledTimes(1);
+        expect(sendMock.mock.calls.map(([msg]) => msg.type)).toEqual(['viewer:frame']);
+    });
+
     it('sends room visuals from the engine tick and skips malformed commands', async () => {
         const interceptor = createViewerInterceptor({ scenarioPath: '/t.js' });
         const ctx = makeCtx(5);

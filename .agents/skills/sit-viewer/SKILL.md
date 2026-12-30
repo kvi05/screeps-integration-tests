@@ -21,6 +21,14 @@ for a single run. See the [Viewer guide](../../../docs/VIEWER.md) for HMR.
   Exercise both with `tests/viewerMessages.test.js` and `tests/viewerMode.test.js`.
 - Pass resolved optimization requests to the HTTP server and to each worker.
   Keep the frame capture and SSE serialization switches independent.
+- `viewerSharedObjectRead` defaults to `false`. When enabled, in `afterTick`
+  read `rooms.objects.find({})` once after the user's `onTick`, then pass the
+  same documents to frame collection and raw rewind capture. A failed shared
+  read logs once, skips both captures for that tick and leaves live running.
+  Once the read succeeds, isolate frame construction and rewind recording
+  errors. Keep the disabled path's two reads. The standalone
+  `collectSnapshot(adapter, roomStatus, report, tickNum, opts)` reads itself when
+  `opts.roomObjects` is absent; an empty supplied array must be reused.
 - For updates, compare the emitted IPC payload, SSE event, client listener
   and state transition in `client/src/App.jsx`. Update `src/lib/types.js`
   and `client/src/api/types.js` together for shared frame changes. Test initial

@@ -51,6 +51,7 @@ function createMockAdapter(initialState = {}) {
             ROOM_HISTORY: 'roomHistory:',
             ROOM_STATUS_DATA: 'roomStatusData',
             ACCESSIBLE_ROOMS: 'accessibleRooms',
+            ACTIVE_ROOMS: 'activeRooms',
         },
         async get(key) {
             return envStore[key] ?? null;
@@ -60,6 +61,11 @@ function createMockAdapter(initialState = {}) {
         },
         async del(key) {
             delete envStore[key];
+        },
+        async sadd(key, value) {
+            const values = envStore[key] ? JSON.parse(envStore[key]) : [];
+            values.push(value);
+            envStore[key] = JSON.stringify(values);
         },
     };
 
@@ -299,4 +305,67 @@ describe('rewindToTick', () => {
 
         expect(mockRestoreState).toHaveBeenCalled();
     });
+
+    it.each([false, true])(
+        'rewinds the full afterTick object document through the live interceptor (viewerSharedObjectRead=%s)',
+        async (viewerSharedObjectRead) => {
+            const fullDocument = {
+                _id: 'raw-global-document',
+                type: 'market.order',
+                resourceType: 'energy',
+                price: 0.125,
+                remainingAmount: 4321,
+                // This document has no room field and is absent from room frames.
+                customEngineField: { source: 'raw-db', revision: 7 },
+            };
+            const { adapter, getState } = createMockAdapter({
+                objects: [fullDocument],
+                env: { gameTime: '10' },
+            });
+            const originalSend = process.send;
+            const sentMessages = [];
+            const processOn = jest.spyOn(process, 'on').mockReturnValue(process);
+            process.send = (message) => sentMessages.push(message);
+
+            try {
+                const { createViewerInterceptor } = require('../src/tools/viewer/liveControl');
+                const interceptor = createViewerInterceptor({
+                    scenarioPath: '/test.scenario.js',
+                    optimizations: { viewerSharedObjectRead },
+                });
+                const ctx = {
+                    adapter,
+                    roomStatus: { W0N1: {} },
+                    report: { ticksRun: 10 },
+                    tickNum: 5,
+                    bots: {},
+                };
+
+                await interceptor.afterTick(ctx);
+                expect(JSON.parse(await adapter.env.get('sit:snap:5'))).toEqual([fullDocument]);
+
+                const objects = adapter.db['rooms.objects'];
+                await objects.clear();
+                await objects.insert({ _id: 'future', type: 'road', room: 'W0N1' });
+                mockRestoreState.mockImplementationOnce(
+                    jest.requireActual('../src/lib/orchestration/restoreState').restoreState,
+                );
+                const result = await rewindToTick(adapter, {}, { W0N1: {} }, 5, {});
+
+                expect(mockRestoreState).toHaveBeenCalledTimes(1);
+                expect(mockRestoreState.mock.calls[0][2].db['rooms.objects']).toEqual([fullDocument]);
+                expect(mockRestoreState.mock.calls[0][2].env.gameTime).toBe(5);
+                expect(result.tick).toBe(5);
+                expect(await adapter.env.get(adapter.env.keys.GAMETIME)).toBe('5');
+                expect(getState().objects).toEqual([fullDocument]);
+                expect(sentMessages).toContainEqual(
+                    expect.objectContaining({ type: 'viewer:frame', gameTime: 5, objects: [] }),
+                );
+            } finally {
+                if (originalSend === undefined) delete process.send;
+                else process.send = originalSend;
+                processOn.mockRestore();
+            }
+        },
+    );
 });

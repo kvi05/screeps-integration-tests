@@ -153,6 +153,16 @@ reflects changes made by tick hooks and callbacks. The switch defaults to
 fails, the tick rejects after event logs have been collected and before event
 dispatch and hooks.
 
+With `viewerSharedObjectRead` enabled, Viewer `afterTick` performs one
+`rooms.objects.find({})` after the user's `onTick` callback and reuses the
+result for the display frame and raw rewind snapshot. If that read fails, one
+error is logged, both captures are skipped for that tick, and live execution
+continues. After a successful read, frame and rewind errors are handled
+independently. The switch defaults to `false`; with it disabled, frame and
+rewind retain separate reads. The standalone frame collector accepts optional
+`opts.roomObjects`; if omitted it reads the
+objects itself. An explicitly supplied empty array is reused as-is.
+
 Benchmark reports distinguish requested and effective settings.
 
 ## CLI flags

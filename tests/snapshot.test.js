@@ -157,6 +157,26 @@ describe('collectSnapshot', () => {
         expect(Object.keys(frame.terrain)).toHaveLength(2);
     });
 
+    it('projects provided raw documents without reading storage or changing the documents', async () => {
+        const roomObjects = [
+            { _id: 'road', type: 'road', room: 'W0N1', x: 2, y: 3, nextDecayTime: 50 },
+            { _id: 'other', type: 'road', room: 'W0N2', x: 4, y: 5 },
+        ];
+        const originalObjects = structuredClone(roomObjects);
+        const adapter = createFakeAdapter(roomObjects, { W0N1: plainsTerrain() });
+        const getTerrain = jest.spyOn(adapter.world, 'getTerrain');
+        const roomStatus = makeRoomStatus(['W0N1']);
+        const regular = await collectSnapshot(adapter, roomStatus, {}, 7);
+        const find = jest.spyOn(adapter.db['rooms.objects'], 'find');
+
+        expect(await collectSnapshot(adapter, roomStatus, {}, 7, { roomObjects })).toEqual(regular);
+        expect(regular.objects).toEqual([{ _id: 'road', type: 'road', room: 'W0N1', x: 2, y: 3 }]);
+        expect((await collectSnapshot(adapter, roomStatus, {}, 8, { roomObjects: [] })).objects).toEqual([]);
+        expect(roomObjects).toEqual(originalObjects);
+        expect(find).not.toHaveBeenCalled();
+        expect(getTerrain).toHaveBeenCalledTimes(1);
+    });
+
     it('returns empty objects array for room with no objects', async () => {
         const adapter = createFakeAdapter([], { W0N1: plainsTerrain() });
 

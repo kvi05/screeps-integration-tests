@@ -71,6 +71,7 @@ function createViewerInterceptor(opts = {}) {
     }
     /** @type {number} Keyframe interval for Memory diffs */
     const keyframeInterval = opts.keyframeInterval || 100;
+    const sharedObjectRead = opts.optimizations?.viewerSharedObjectRead === true;
 
     const status = {
         state: paused ? 'paused' : 'running',
@@ -351,7 +352,7 @@ function createViewerInterceptor(opts = {}) {
         },
 
         /**
-         * Called after observations. Sends viewer:frame snapshot and
+         * Called after observations and the scenario's onTick. Sends viewer:frame snapshot and
          * viewer:memory Memory diffs via IPC.
          *
          * @param {TickHookContext} ctx
@@ -362,8 +363,18 @@ function createViewerInterceptor(opts = {}) {
 
             if (!process.send) return;
 
+            let roomObjects;
             try {
-                const snapshot = await collectSnapshot(ctx.adapter, ctx.roomStatus, ctx.report, ctx.tickNum);
+                if (sharedObjectRead) {
+                    const documents = await ctx.adapter.db['rooms.objects'].find({});
+                    if (!Array.isArray(documents)) {
+                        throw new TypeError('Expected an array of room objects');
+                    }
+                    roomObjects = documents;
+                }
+                const snapshot = await collectSnapshot(ctx.adapter, ctx.roomStatus, ctx.report, ctx.tickNum, {
+                    roomObjects,
+                });
                 snapshot.visuals = await collectRoomVisuals(ctx).catch(() => undefined);
                 snapshot._sentAt = Date.now();
                 snapshot._size = JSON.stringify(snapshot).length;
@@ -373,7 +384,7 @@ function createViewerInterceptor(opts = {}) {
                 if (process.send) {
                     process.send({
                         type: 'viewer:snapshot-error',
-                        error: `Tick ${ctx.tickNum}: ${err.message || err}`,
+                        error: `Tick ${ctx.tickNum}: ${err?.message || String(err)}`,
                     });
                 }
             }
@@ -382,16 +393,19 @@ function createViewerInterceptor(opts = {}) {
             // Save full rooms.objects to env so rewind can reconstruct any
             // past tick without depending on mockup's roomHistory (which is
             // cleared every 20 ticks by driver.history.upload).
+            // A failed shared read affects both captures, but Memory can still be collected.
             try {
-                const allObjects = await ctx.adapter.db['rooms.objects'].find({});
-                await ctx.adapter.env.set(SNAP_KEY_PREFIX + ctx.tickNum, JSON.stringify(allObjects));
-                // Evict snapshot that fell out of the window
+                if (!sharedObjectRead || roomObjects !== undefined) {
+                    const allObjects = roomObjects ?? (await ctx.adapter.db['rooms.objects'].find({}));
+                    await ctx.adapter.env.set(SNAP_KEY_PREFIX + ctx.tickNum, JSON.stringify(allObjects));
+                }
+                // Advance the rewind window even if the shared read failed.
                 const evictTick = ctx.tickNum - MAX_SNAPSHOTS;
                 if (evictTick >= 0) {
                     await ctx.adapter.env.del(SNAP_KEY_PREFIX + evictTick);
                 }
             } catch {
-                /* non-critical — rewind will fall back to roomHistory */
+                /* Rewind recording is best-effort. */
             }
 
             // Collect Memory diffs for all bots

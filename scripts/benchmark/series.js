@@ -115,6 +115,19 @@ function planSeries(options) {
                     })),
                 };
             }
+            if (profile === 'viewer-objects') {
+                return {
+                    key,
+                    workload,
+                    metrics,
+                    variants: [false, true].map((viewerSharedObjectRead) => ({
+                        id: viewerSharedObjectRead ? 'shared-read' : 'separate-reads',
+                        mode: 'viewer',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, viewerSharedObjectRead },
+                    })),
+                };
+            }
             const variants = [{ id: 'baseline', mode, frameworkRoot: ROOT }];
             if (candidate) variants.push({ id: 'candidate', mode, frameworkRoot: candidate });
             return { key, workload, metrics, variants };
@@ -155,7 +168,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         metrics: group.metrics,
         optimizations: variant.optimizations ?? options.optimizations,
         measureEventLogRpc: options.profile === 'event-logs',
-        measureRoomObservations: options.profile === 'room-observations',
+        measureRoomObservations: ['room-observations', 'viewer-objects'].includes(options.profile),
     };
     let runDir;
     let viewer;
@@ -234,6 +247,8 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
                           batchEventLogs: variant.mode !== 'engine' && workerOptions.optimizations.batchEventLogs,
                           batchRoomObservations:
                               variant.mode !== 'engine' && workerOptions.optimizations.batchRoomObservations,
+                          viewerSharedObjectRead:
+                              variant.mode === 'viewer' && workerOptions.optimizations.viewerSharedObjectRead,
                       }
                     : null,
         },

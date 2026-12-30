@@ -41,6 +41,12 @@ Use `tests/worldTick.test.js` to verify the order and sample numbers after resto
 - `snapshot.js` builds a display frame. Store only relevant room objects and
   console lines for the requested tick. Clear terrain caches between isolated
   tests. World save/restore uses a separate database dump and restore path.
+- Viewer rewind snapshots can reuse a full post-`onTick` object read through
+  `collectSnapshot(adapter, roomStatus, report, tickNum, opts)`. Read locally when
+  `opts.roomObjects` is absent, and treat an empty supplied array as valid.
+  This raw rewind data remains distinct from the filtered display frame. The
+  Viewer caller owns read-failure behavior; the standalone collector keeps
+  its own read capability.
 
 ## Verify the handoff
 

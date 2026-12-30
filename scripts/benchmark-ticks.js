@@ -18,6 +18,7 @@ const PROFILES = [
     'suite',
     'event-logs',
     'room-observations',
+    'viewer-objects',
 ];
 const strings = [
     'profile',
@@ -45,6 +46,7 @@ const HELP = `Usage: node scripts/benchmark-ticks.js [options]
   --profile <id>       ${PROFILES.join(', ')} (default: baseline)
                        event-logs compares hget and hmget in fresh headless workers.
                        room-observations compares batched room reads with legacy reads.
+                       viewer-objects pairs Viewer shared object reads off/on.
   --workload <id>      Repeat for multiple workloads. Choices:
                        ${IDS.join(', ')}
   --quick              1 run per variant, 3 warmup ticks, 8 measured ticks
@@ -84,12 +86,14 @@ function parseOptions(args, env = process.env) {
     const defaultWorkload = profile === 'metrics' || profile === 'suite' ? 'simple-25rooms' : 'simple-1room';
     const workloads =
         values.workload ??
-        (['baseline', 'event-logs', 'room-observations'].includes(profile)
-            ? ['simple-1room', 'simple-25rooms']
-            : [defaultWorkload]);
+        (profile === 'viewer-objects'
+            ? ['viewer-100objects-1room', 'simple-25rooms']
+            : ['baseline', 'event-logs', 'room-observations'].includes(profile)
+              ? ['simple-1room', 'simple-25rooms']
+              : [defaultWorkload]);
     if (!workloads.every((id) => IDS.includes(id))) throw new Error(`--workload must be one of ${IDS.join(', ')}`);
     if (profile === 'baseline' && values.candidate) throw new Error('--candidate requires a specific profile');
-    if (['event-logs', 'room-observations'].includes(profile) && values.candidate) {
+    if (['event-logs', 'room-observations', 'viewer-objects'].includes(profile) && values.candidate) {
         throw new Error(`${profile} compares flags in one checkout`);
     }
     if (profile !== 'suite' && (values.jobs !== undefined || values.scenarios !== undefined)) {

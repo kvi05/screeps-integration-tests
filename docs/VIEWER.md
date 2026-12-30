@@ -59,6 +59,24 @@ bundled bot. Only contributors editing the UI need the Vite client dependencies.
 - **Memory viewer** shows any bot's Memory at any buffered tick; the server
   reconstructs full Memory from keyframes + diffs, the client never sees diffs.
 
+### Shared room-object read
+
+The `viewerSharedObjectRead` optimization is off by default. Set it to `true`
+in `optimizations` or set `SIT_OPT_VIEWER_SHARED_OBJECT_READ=1` to enable it.
+During `afterTick`, the Viewer performs one `rooms.objects.find({})` after the
+user's `onTick` callback. It uses that result to build the display frame and
+the raw rewind snapshot. The frame keeps its display projection and filters;
+the rewind snapshot keeps the complete raw object documents.
+
+If the shared read fails, the Viewer logs one read error and skips both frame
+capture and rewind capture for that tick. The live session continues. Once the
+read succeeds, frame construction and rewind recording handle their own errors
+independently. With the optimization disabled, the previous path remains: frame
+collection and rewind each perform their own object read. `collectSnapshot`
+also remains usable on its own: callers may pass `opts.roomObjects` to reuse a
+read, while omitting that option makes it perform its own read. An empty array
+is a supplied result and does not trigger another read.
+
 ## Configuration
 
 ```js

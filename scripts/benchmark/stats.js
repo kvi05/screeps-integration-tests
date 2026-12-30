@@ -196,6 +196,12 @@ function comparePairedLatencies(runs, options = {}) {
         firstTickMs: summarizeEffects(pairs, (run) => run.phases?.first?.totalMs),
         setupMs: summarizeEffects(pairs, (run) => run.phases?.setupMs),
     };
+    if (pairs.some(({ baseline, candidate }) => baseline.viewer || candidate.viewer)) {
+        metrics.viewerSendToSseParseP95Ms = summarizeEffects(
+            pairs,
+            (run) => run.viewer?.sendToSseParseMs?.measured?.p95Ms,
+        );
+    }
     return {
         profile: options.profile,
         baselineVariant: options.baselineVariant,

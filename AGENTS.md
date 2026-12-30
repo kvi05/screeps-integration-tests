@@ -53,6 +53,15 @@ With `batchRoomObservations`, read configured rooms once after collecting event
 logs, reusing objects for ownership and RCL on every tick and room metrics on
 sampled ticks. Keep the pre-step owner snapshot and finalization RCL read in
 their existing phases. A failed room-object read must reject the tick.
+In Viewer `afterTick`, `viewerSharedObjectRead` shares one full object read
+after the user's `onTick` between display-frame collection and raw rewind
+capture. A failed shared Viewer read skips both captures for that tick, logs
+once and leaves live execution running. Errors from frame construction and
+rewind recording remain independent after a successful read. Keep
+`collectSnapshot(adapter, roomStatus, report, tickNum, opts)` independently callable: absent
+`opts.roomObjects` means read locally; an empty supplied array is a valid result.
+This Viewer switch defaults to `false` and the disabled path keeps separate
+reads.
 
 Use the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) for
 performance changes in the engine, world loop and Viewer. Keep timing optional,

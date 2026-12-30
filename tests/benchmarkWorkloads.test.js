@@ -12,6 +12,8 @@ function makeWorld(workload, overrides = {}) {
         source: 2,
         spawn: 1,
         ...(workload.inputs.dense ? { road: 20, extension: 8, creep: 6 } : {}),
+        ...(workload.inputs.objectCounts.additionalRoadsPerRoom &&
+            !workload.inputs.dense && { road: workload.inputs.objectCounts.additionalRoadsPerRoom }),
     };
     const objects = names.flatMap((room) =>
         Object.entries(objectTypes).flatMap(([type, count]) => Array.from({ length: count }, () => ({ room, type }))),
@@ -51,6 +53,7 @@ describe('benchmark workloads', () => {
         expect(IDS).toEqual([
             'simple-1room',
             'simple-25rooms',
+            'viewer-100objects-1room',
             'synthetic-1room',
             'synthetic-25rooms',
             'dense-25rooms',
@@ -66,6 +69,24 @@ describe('benchmark workloads', () => {
         const dense = buildWorkload({ workload: 'dense-25rooms' });
         expect(dense.worldOptions.bots).toHaveLength(4);
         expect(dense.inputs.objectCounts).toMatchObject({ structuresPerRoom: 29, creepsPerRoom: 6, sourcesPerRoom: 2 });
+        const viewer100 = buildWorkload({ workload: 'viewer-100objects-1room' });
+        const viewer25 = buildWorkload({ workload: 'simple-25rooms' });
+        expect(viewer100.inputs.objectCounts.total).toBe(100);
+        expect(viewer25.inputs.objectCounts.total).toBe(100);
+        expect(viewer100.inputs.objectCounts.additionalRoadsPerRoom).toBe(96);
+    });
+
+    test('validates the 100-object one-room workload', async () => {
+        const workload = buildWorkload({ workload: 'viewer-100objects-1room' });
+        const { world } = makeWorld(workload);
+        const result = await workload.validate(world, 3, 1);
+        expect(result).toMatchObject({ valid: true, activeRooms: 1 });
+        expect(result.observation.objectsByRoom.W0N0).toMatchObject({
+            controller: 1,
+            source: 2,
+            spawn: 1,
+            road: 96,
+        });
     });
 
     test('validates raw-compatible active rooms, game time, Memory and dense state/events', async () => {

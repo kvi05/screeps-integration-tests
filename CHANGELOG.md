@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Viewer draws room-scoped `RoomVisual` commands on the live canvas and in buffered replay. [Viewer guide](./docs/VIEWER.md).
 
+- Opt in to sharing one post-`onTick` room-object read between Viewer frame
+  capture and rewind snapshots with `viewerSharedObjectRead`. A failed shared
+  read skips both captures for that tick, logs once and leaves live execution
+  running. The switch defaults to `false`. [Viewer guide](./docs/VIEWER.md).
+
 - Development benchmarks for real Screeps ticks, SIT observations, Viewer
   delivery and batch throughput. Compare checkouts using fixed workloads and
   machine-readable paired results. [Run the benchmark](./CONTRIBUTING.md#tick-performance-benchmark).

@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * @file Collects a per-tick snapshot from adapter.db for the viewer.
+ * @file Collects a per-tick display frame for the Viewer.
  *
  * Responsibility:
- *   Reads rooms.objects + terrain from the adapter, returns a dojo-compatible
- *   Frame with all objects and terrain data for the current tick.
+ *   Projects room objects and reads terrain for the configured rooms,
+ *   returning a dojo-compatible Frame for the current tick.
  *
  * The Frame format is compatible with screeps-dojo recordings, so the
  * dojo Canvas renderer can be reused without modification.
@@ -79,9 +79,11 @@ async function getTerrainCached(adapter, roomName) {
  * @param {Object<string, import('../types').RoomStatus>} roomStatus
  * @param {Object} report
  * @param {number} tickNum
+ * @param {Object} [options]
+ * @param {ReadonlyArray<Object>} [options.roomObjects] — full raw room objects for this tick, treated as read-only
  * @returns {Promise<Frame>}
  */
-async function collectSnapshot(adapter, roomStatus, report, tickNum) {
+async function collectSnapshot(adapter, roomStatus, report, tickNum, options = {}) {
     const { db } = adapter;
 
     /** @type {FrameObject[]} */
@@ -90,7 +92,7 @@ async function collectSnapshot(adapter, roomStatus, report, tickNum) {
     const roomNames = Object.keys(roomStatus);
 
     // Collect all objects from all rooms
-    const allObjects = await db['rooms.objects'].find({});
+    const allObjects = options.roomObjects ?? (await db['rooms.objects'].find({}));
 
     /** @type {Object<string, string[]>} */
     const terrain = {};

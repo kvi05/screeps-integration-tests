@@ -147,6 +147,17 @@ worker launch and process-tree termination. Each session binds `workerMessages.j
 to its own HTTP server, snapshot directory and Memory history. `scenarioRunner.js`
 owns the queue, frame delivery and filtering of late results from stopped jobs.
 
+When `viewerSharedObjectRead` is enabled, the Viewer `afterTick` hook reads
+`rooms.objects.find({})` once, after the user's `onTick` callback. It passes
+the documents to display-frame collection and uses the same full documents for
+the raw rewind snapshot. `collectSnapshot(adapter, roomStatus, report, tickNum, opts)` accepts
+optional `opts.roomObjects`; if omitted it reads from the adapter itself, and
+an explicitly supplied empty array is still treated as supplied. A failed
+shared read logs once, skips frame and rewind capture for that tick, and lets
+the live session continue. With a successful read, errors from frame building
+and rewind recording remain isolated. When the switch is disabled, both paths
+retain their separate reads. The switch defaults to `false`.
+
 `runtime/storageAdapter.js` exposes the mock server's storage and world operations.
 For snapshot launches, `orchestration/readSnapshot.js` reads and checks the input
 for both `createWorld` and the public snapshot helper. After initial setup,

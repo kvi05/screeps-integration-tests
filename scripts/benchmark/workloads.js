@@ -6,7 +6,14 @@ const path = require('node:path');
 const spec = require('../../src/lib/builders/spec');
 const { EVENT_HARVEST, readEventLog } = require('../../src/lib/observers/eventLog');
 
-const IDS = Object.freeze(['simple-1room', 'simple-25rooms', 'synthetic-1room', 'synthetic-25rooms', 'dense-25rooms']);
+const IDS = Object.freeze([
+    'simple-1room',
+    'simple-25rooms',
+    'viewer-100objects-1room',
+    'synthetic-1room',
+    'synthetic-25rooms',
+    'dense-25rooms',
+]);
 const SYNTHETIC_BYTES = 1024 * 1024;
 
 function roomName(index) {
@@ -48,7 +55,7 @@ function syntheticBundle() {
     return header + 'x'.repeat(SYNTHETIC_BYTES - Buffer.byteLength(header) - Buffer.byteLength(footer)) + footer;
 }
 
-function makeRoom(name, dense) {
+function makeRoom(name, dense, extraRoadCount = 0) {
     const room = {
         name,
         controller: spec.controller({ level: 4 }),
@@ -74,6 +81,13 @@ function makeRoom(name, dense) {
                     { type: 'move', hits: 100 },
                 ],
             }),
+        );
+    }
+    if (extraRoadCount) {
+        room.structures.push(
+            ...Array.from({ length: extraRoadCount }, (_, i) =>
+                spec.road(2 + (i % 12) * 4, 1 + Math.floor(i / 12) * 6, { roomName: name }),
+            ),
         );
     }
     return room;
@@ -143,6 +157,7 @@ function buildWorkload({ workload, bundlePath }) {
     if (!IDS.includes(workload)) throw new Error(`Unknown workload '${workload}'. Choose: ${IDS.join(', ')}`);
     const roomCount = workload.endsWith('1room') ? 1 : 25;
     const dense = workload === 'dense-25rooms';
+    const viewerRoadCount = workload === 'viewer-100objects-1room' ? 96 : 0;
     const synthetic = workload.startsWith('synthetic-');
     const code = bundlePath
         ? fs.readFileSync(path.resolve(bundlePath), 'utf8')
@@ -160,7 +175,7 @@ function buildWorkload({ workload, bundlePath }) {
         modules: { main: code },
     }));
     const worldOptions = {
-        rooms: rooms.map((name) => makeRoom(name, dense)),
+        rooms: rooms.map((name) => makeRoom(name, dense, viewerRoadCount)),
         bots,
         logLevel: 'error',
         metrics: false,
@@ -176,9 +191,11 @@ function buildWorkload({ workload, bundlePath }) {
         localBundle: Boolean(bundlePath),
         objectCounts: {
             rooms: roomCount,
-            structuresPerRoom: dense ? 29 : 1,
+            structuresPerRoom: dense ? 29 : 1 + viewerRoadCount,
+            additionalRoadsPerRoom: dense ? 20 : viewerRoadCount,
             creepsPerRoom: dense ? 6 : 0,
             sourcesPerRoom: 2,
+            total: dense ? roomCount * 38 : roomCount * (4 + viewerRoadCount),
         },
     };
 
@@ -240,7 +257,7 @@ function buildWorkload({ workload, bundlePath }) {
             controller: 1,
             source: 2,
             spawn: 1,
-            ...(dense ? { road: 20, extension: 8, creep: 6 } : {}),
+            ...(dense ? { road: 20, extension: 8, creep: 6 } : viewerRoadCount ? { road: viewerRoadCount } : {}),
         };
         for (const room of names) {
             const actual = observation.objectsByRoom[room] || {};

@@ -93,6 +93,28 @@ test('room observations pair the batch switch across workloads and sampling cade
     expect(matrix.map(({ metrics }) => metrics.every)).toEqual([0, 1, 3, 0, 1, 3]);
 });
 
+test('Viewer object-read profile pairs one SSE client workload with only shared reads switched', () => {
+    const options = parseOptions(['--profile', 'viewer-objects', '--quick'], {
+        SIT_OPT_VIEWER_SINGLE_SSE_SERIALIZATION: '1',
+    });
+    const { matrix, trials } = planSeries(options);
+    expect(options.workloads).toEqual(['viewer-100objects-1room', 'simple-25rooms']);
+    expect(matrix.map(({ workload }) => workload)).toEqual(['viewer-100objects-1room', 'simple-25rooms']);
+    expect(trials).toHaveLength(4);
+    for (const group of matrix) {
+        expect(group.variants.map(({ id }) => id)).toEqual(['separate-reads', 'shared-read']);
+        expect(group.variants.every(({ mode }) => mode === 'viewer')).toBe(true);
+        expect(group.variants.map(({ optimizations }) => optimizations.viewerSharedObjectRead)).toEqual([false, true]);
+        expect(group.variants.every(({ optimizations }) => optimizations.viewerSingleSseSerialization)).toBe(true);
+    }
+});
+
+test('engine profile keeps direct engine workers', () => {
+    const { trials } = planSeries(parseOptions(['--profile', 'engine', '--quick']));
+    expect(trials).toHaveLength(1);
+    expect(trials[0].variant.mode).toBe('engine');
+});
+
 test('measures room object RPC count, response bytes and duration during a tick', async () => {
     const collection = {
         async find() {
