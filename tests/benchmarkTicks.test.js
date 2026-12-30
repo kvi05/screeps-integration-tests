@@ -109,6 +109,35 @@ test('Viewer object-read profile pairs one SSE client workload with only shared 
     }
 });
 
+test('Viewer SSE profile pairs serialization across 0, 1 and 3 clients per workload', () => {
+    const options = parseOptions(['--profile', 'viewer-sse', '--runs', '2', '--quick']);
+    const { matrix, trials } = planSeries(options);
+    expect(options.workloads).toEqual(['simple-1room', 'simple-25rooms']);
+    expect(matrix.map(({ key, workload, clientCount }) => [key, workload, clientCount])).toEqual([
+        ['viewer-sse/simple-1room/clients-0', 'simple-1room', 0],
+        ['viewer-sse/simple-1room/clients-1', 'simple-1room', 1],
+        ['viewer-sse/simple-1room/clients-3', 'simple-1room', 3],
+        ['viewer-sse/simple-25rooms/clients-0', 'simple-25rooms', 0],
+        ['viewer-sse/simple-25rooms/clients-1', 'simple-25rooms', 1],
+        ['viewer-sse/simple-25rooms/clients-3', 'simple-25rooms', 3],
+    ]);
+    expect(trials).toHaveLength(24);
+    for (const group of matrix) {
+        expect(group.variants.map(({ id }) => id)).toEqual(['per-client-serialization', 'shared-serialization']);
+        expect(group.variants.every(({ mode }) => mode === 'viewer')).toBe(true);
+        expect(group.variants.map(({ optimizations }) => optimizations.viewerSingleSseSerialization)).toEqual([
+            false,
+            true,
+        ]);
+    }
+    expect(trials.slice(0, 4).map(({ pair, variant }) => [pair, variant.id])).toEqual([
+        [1, 'per-client-serialization'],
+        [1, 'shared-serialization'],
+        [2, 'shared-serialization'],
+        [2, 'per-client-serialization'],
+    ]);
+});
+
 test('engine profile keeps direct engine workers', () => {
     const { trials } = planSeries(parseOptions(['--profile', 'engine', '--quick']));
     expect(trials).toHaveLength(1);

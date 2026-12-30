@@ -158,6 +158,17 @@ the live session continue. With a successful read, errors from frame building
 and rewind recording remain isolated. When the switch is disabled, both paths
 retain their separate reads. The switch defaults to `false`.
 
+When `viewerSingleSseSerialization` is enabled, the Viewer server lazily
+serializes the latest live frame into one complete SSE event string on first
+client delivery and reuses it for current and later/reconnecting clients. It
+skips serialization with no clients and clears the cached event on
+`broadcastStart` and HTTP server close. After `broadcastEnd`, the last frame
+remains available for replay until the next `broadcastStart`. The switch
+defaults to `false`, preserves frame payload and worker IPC, and keeps event
+order. The raw frame is retained until first serialization, then the encoded
+event and tick metadata are retained for reuse. Each client uses HTTP
+response buffering and handles its own write failures.
+
 `runtime/storageAdapter.js` exposes the mock server's storage and world operations.
 For snapshot launches, `orchestration/readSnapshot.js` reads and checks the input
 for both `createWorld` and the public snapshot helper. After initial setup,

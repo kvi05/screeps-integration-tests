@@ -48,9 +48,9 @@ function createBenchmarkInterceptor({ frameworkRoot, optimizations } = {}) {
 }
 
 /**
- * Starts a loopback Viewer SSE server and local client for one benchmark.
+ * Starts a loopback Viewer SSE server and the requested clients for one benchmark.
  *
- * @param {{frameworkRoot:string, warmup:number, ticks:number, cacheDir?:string, firstTick?:number, replayBuffer?:number, signal?:AbortSignal, connectTimeoutMs?:number, optimizations?:import('../../src/lib/types').Optimizations}} options
+ * @param {{frameworkRoot:string, warmup:number, ticks:number, cacheDir?:string, firstTick?:number, replayBuffer?:number, signal?:AbortSignal, connectTimeoutMs?:number, optimizations?:import('../../src/lib/types').Optimizations, clientCount?:number, measureSseFanout?:boolean}} options
  */
 async function createViewerBenchmark({
     frameworkRoot,
@@ -62,12 +62,17 @@ async function createViewerBenchmark({
     signal,
     connectTimeoutMs = 5000,
     optimizations,
+    clientCount = 1,
+    measureSseFanout = false,
 } = {}) {
     if (!frameworkRoot) throw new TypeError('frameworkRoot is required');
     if (!Number.isInteger(warmup) || warmup < 0 || !Number.isInteger(ticks) || ticks < 1) {
         throw new TypeError('warmup must be a non-negative integer and ticks a positive integer');
     }
     if (!Number.isInteger(firstTick)) throw new TypeError('firstTick must be an integer');
+    if (!Number.isInteger(clientCount) || clientCount < 0) {
+        throw new TypeError('clientCount must be a non-negative integer');
+    }
     if (signal?.aborted) throw signal.reason || new Error('Viewer benchmark setup aborted');
 
     const { createUiServer } = require(path.join(frameworkRoot, 'src/tools/viewer/server.js'));
@@ -80,60 +85,78 @@ async function createViewerBenchmark({
     const ipcNs = new Map();
     const broadcastNs = new Map();
     const ipcSamples = [];
-    const broadcastSamples = [];
-    const endToEndSamples = [];
     const gameTicks = [];
-    const timestampedFrames = new Set();
-    let sseBuffer = '';
-    let resolveReady;
-    const sseReady = new Promise((resolve) => (resolveReady = resolve));
+    const clients = Array.from({ length: clientCount }, () => ({
+        gameTicks: [],
+        broadcastSamples: [],
+        endToEndSamples: [],
+        measuredFrameBytes: 0,
+        request: null,
+    }));
+    const preparationSamples = [];
+    const serializationCounts = [];
+    let parentCpuStart;
+    let parentCpu;
+    let broadcastCpuUs = 0;
     let resolveFrames;
     const framesDone = new Promise((resolve) => (resolveFrames = resolve));
     let closed = false;
     let terrainSent = false;
-    let sseRequest;
     let setupAbortListener;
     let setupTimer;
 
-    try {
-        sseRequest = http.get({ host: '127.0.0.1', port: ui.port, path: '/api/sse' }, (response) => {
-            response.setEncoding('utf8');
-            response.on('data', (chunk) => {
-                sseBuffer += chunk;
-                let boundary;
-                while ((boundary = sseBuffer.indexOf('\n\n')) !== -1) {
-                    const block = sseBuffer.slice(0, boundary);
-                    sseBuffer = sseBuffer.slice(boundary + 2);
-                    const type = /^event: (.+)$/m.exec(block)?.[1];
-                    const data = /^data: (.+)$/m.exec(block)?.[1];
-                    if (type === 'status') resolveReady();
-                    if (type !== 'frame' || !data) continue;
-                    try {
-                        const frame = JSON.parse(data);
+    function checkFrameDelivery() {
+        if (gameTicks.length < expected || clients.some((client) => client.gameTicks.length < expected)) return;
+        if (parentCpuStart && !parentCpu) parentCpu = process.cpuUsage(parentCpuStart);
+        resolveFrames();
+    }
+
+    function connect(client) {
+        return new Promise((resolve, reject) => {
+            let sseBuffer = '';
+            client.request = http.get({ host: '127.0.0.1', port: ui.port, path: '/api/sse' }, (response) => {
+                response.setEncoding('utf8');
+                response.on('error', reject);
+                response.on('data', (chunk) => {
+                    sseBuffer += chunk;
+                    let boundary;
+                    while ((boundary = sseBuffer.indexOf('\n\n')) !== -1) {
+                        const block = sseBuffer.slice(0, boundary);
+                        sseBuffer = sseBuffer.slice(boundary + 2);
+                        const type = /^event: (.+)$/m.exec(block)?.[1];
+                        if (type === 'status') resolve();
+                        if (type !== 'frame') continue;
+                        let frame;
+                        try {
+                            frame = JSON.parse(/^data: (.+)$/m.exec(block)?.[1]);
+                        } catch {
+                            // Mark malformed events as missing ticks in validation.
+                        }
                         const receiveNs = nowNs();
-                        const sentNs = ipcNs.get(frame.gameTime);
-                        const broadcastAtNs = broadcastNs.get(frame.gameTime);
-                        if (sentNs !== undefined) {
-                            endToEndSamples.push(nsToMs(receiveNs - sentNs));
-                            timestampedFrames.add(frame.gameTime);
+                        const tick = frame?.gameTime ?? null;
+                        const sentNs = ipcNs.get(tick);
+                        const broadcastAtNs = broadcastNs.get(tick);
+                        if (sentNs !== undefined) client.endToEndSamples.push(nsToMs(receiveNs - sentNs));
+                        if (broadcastAtNs !== undefined)
+                            client.broadcastSamples.push(nsToMs(receiveNs - broadcastAtNs));
+                        if (measureSseFanout && client.gameTicks.length >= 1 + warmup) {
+                            client.measuredFrameBytes += Buffer.byteLength(block) + 2;
                         }
-                        if (broadcastAtNs !== undefined) {
-                            broadcastSamples.push(nsToMs(receiveNs - broadcastAtNs));
-                        }
-                        gameTicks.push(frame.gameTime);
-                    } catch {
-                        gameTicks.push(null);
+                        client.gameTicks.push(tick);
+                        checkFrameDelivery();
                     }
-                    if (gameTicks.length >= expected) resolveFrames();
-                }
+                });
             });
+            client.request.once('error', reject);
         });
+    }
+
+    try {
         await Promise.race([
-            sseReady,
+            Promise.all(clients.map(connect)),
             new Promise((_, reject) => {
-                sseRequest.once('error', reject);
                 setupTimer = setTimeout(
-                    () => reject(new Error('Timed out connecting benchmark SSE client')),
+                    () => reject(new Error('Timed out connecting benchmark SSE clients')),
                     connectTimeoutMs,
                 );
                 setupAbortListener = () => reject(signal.reason || new Error('Viewer benchmark setup aborted'));
@@ -142,8 +165,7 @@ async function createViewerBenchmark({
             }),
         ]);
     } catch (error) {
-        sseRequest?.destroy();
-        await ui.close();
+        await close();
         throw error;
     } finally {
         clearTimeout(setupTimer);
@@ -161,6 +183,8 @@ async function createViewerBenchmark({
         const receivedNs = nowNs();
         const sentNs = message._benchmarkSentNs;
         const { _benchmarkSentNs: _discardedBenchmarkTime, ...frame } = message;
+        const index = gameTicks.length;
+        gameTicks.push(message.gameTime);
         if (sentNs !== undefined) {
             ipcNs.set(message.gameTime, BigInt(sentNs));
             ipcSamples.push(nsToMs(receivedNs - BigInt(sentNs)));
@@ -170,8 +194,28 @@ async function createViewerBenchmark({
             terrainSent = true;
             ui.broadcastTerrain(frame.terrain);
         }
-        broadcastNs.set(message.gameTime, nowNs());
+        if (measureSseFanout) {
+            serializationCounts.push(0);
+            // Count actual serialization without adding fields to the SSE payload.
+            Object.defineProperty(frame, 'toJSON', {
+                value() {
+                    serializationCounts[index]++;
+                    return frame;
+                },
+            });
+            if (index === 1 + warmup) parentCpuStart = process.cpuUsage();
+        }
+        const measuredBroadcast = measureSseFanout && index >= 1 + warmup;
+        const cpuStart = measuredBroadcast ? process.threadCpuUsage() : undefined;
+        const broadcastAtNs = nowNs();
+        broadcastNs.set(message.gameTime, broadcastAtNs);
         ui.broadcast(frame);
+        if (measureSseFanout) preparationSamples.push(nsToMs(nowNs() - broadcastAtNs));
+        if (cpuStart) {
+            const { user, system } = process.threadCpuUsage(cpuStart);
+            broadcastCpuUs += user + system;
+        }
+        if (clients.length === 0) checkFrameDelivery();
     }
 
     function phaseSummary(samples) {
@@ -180,6 +224,14 @@ async function createViewerBenchmark({
             warmup: summarizeSamples(samples.slice(1, 1 + warmup)),
             measured: summarizeSamples(samples.slice(1 + warmup, 1 + warmup + ticks)),
         };
+    }
+
+    function validateTicks(sequence) {
+        return sequence.length === expected && sequence.every((tick, index) => tick === firstTick + index);
+    }
+
+    function validateTiming(samples) {
+        return samples.length === expected && samples.every((sample) => sample > 0);
     }
 
     async function finish(timeoutMs = 30000, finishSignal) {
@@ -198,29 +250,50 @@ async function createViewerBenchmark({
         ]);
         clearTimeout(timeout);
         if (abortListener) activeSignal.removeEventListener('abort', abortListener);
-        const validTicks = gameTicks.length === expected && gameTicks.every(Number.isFinite);
-        const sequenceValid = validTicks && gameTicks.every((tick, index) => tick === firstTick + index);
+        const sequenceValid = validateTicks(gameTicks) && clients.every((client) => validateTicks(client.gameTicks));
         const timestampCoverageValid =
-            timestampedFrames.size === expected &&
-            [ipcSamples, broadcastSamples, endToEndSamples].every(
-                (samples) => samples.length === expected && samples.every((sample) => sample > 0),
+            validateTiming(ipcSamples) &&
+            clients.every(
+                (client) => validateTiming(client.broadcastSamples) && validateTiming(client.endToEndSamples),
             );
+        const expectedSerializations =
+            optimizations?.viewerSingleSseSerialization === true ? Math.min(1, clientCount) : clientCount;
+        const serializationCountValid = serializationCounts.every((count) => count === expectedSerializations);
+        const firstClient = clients[0];
         return {
             expectedFrames: expected,
-            receivedFrames: gameTicks.length,
-            timestampedFrames: timestampedFrames.size,
-            complete: completed && sequenceValid && timestampCoverageValid,
+            receivedFrames: firstClient?.gameTicks.length ?? 0,
+            timestampedFrames: firstClient?.endToEndSamples.length ?? 0,
+            complete: completed && sequenceValid && timestampCoverageValid && serializationCountValid,
             tickSequenceValid: sequenceValid,
             ipcReceiveMs: phaseSummary(ipcSamples),
-            sseBroadcastToReceiveMs: phaseSummary(broadcastSamples),
-            sendToSseParseMs: phaseSummary(endToEndSamples),
+            sseBroadcastToReceiveMs: phaseSummary(firstClient?.broadcastSamples ?? []),
+            sendToSseParseMs: phaseSummary(firstClient?.endToEndSamples ?? []),
+            ...(measureSseFanout && {
+                fanout: {
+                    clientCount,
+                    workerFrames: gameTicks.length,
+                    serializationCountValid,
+                    measuredSerializations: serializationCounts
+                        .slice(1 + warmup)
+                        .reduce((sum, count) => sum + count, 0),
+                    broadcastPreparationMs: phaseSummary(preparationSamples),
+                    measuredBroadcastCpuUs: broadcastCpuUs,
+                    measuredParentCpuUs: parentCpu ? parentCpu.user + parentCpu.system : null,
+                    clients: clients.map((client) => ({
+                        receivedFrames: client.gameTicks.length,
+                        measuredFrameBytes: client.measuredFrameBytes,
+                        sendToSseParseMs: phaseSummary(client.endToEndSamples),
+                    })),
+                },
+            }),
         };
     }
 
     async function close() {
         if (closed) return;
         closed = true;
-        sseRequest?.destroy();
+        for (const client of clients) client.request?.destroy();
         await ui.close();
     }
 

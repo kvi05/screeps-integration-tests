@@ -62,6 +62,16 @@ rewind recording remain independent after a successful read. Keep
 `opts.roomObjects` means read locally; an empty supplied array is a valid result.
 This Viewer switch defaults to `false` and the disabled path keeps separate
 reads.
+With `viewerSingleSseSerialization` enabled, the Viewer server lazily builds
+one complete SSE `frame` event string on the first client delivery for the
+latest live frame, then shares it with connected and later/reconnecting
+clients. It does no SSE serialization while there are no clients, and clears
+the cached event on `broadcastStart` and HTTP server close. Preserve completed
+session replay of the last frame until the next `broadcastStart`. Keep the
+existing frame payload, worker IPC and event order. Handle response write
+failures per client and use the existing HTTP response buffering. The switch
+defaults to `false` and resolves independently from
+`viewerSharedObjectRead`.
 
 Use the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) for
 performance changes in the engine, world loop and Viewer. Keep timing optional,

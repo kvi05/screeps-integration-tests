@@ -19,7 +19,11 @@ test.each([['--help'], ['demo']])('%s keeps Viewer modules out of the parent', (
         encoding: 'utf8',
         env: {
             ...process.env,
-            ...optimizationEnvironment({ ...LEGACY_OPTIMIZATIONS, engineRpcV8: true }),
+            ...optimizationEnvironment({
+                ...LEGACY_OPTIMIZATIONS,
+                engineRpcV8: true,
+                viewerSingleSseSerialization: true,
+            }),
         },
     });
     expect(output).toContain('viewer modules: []');

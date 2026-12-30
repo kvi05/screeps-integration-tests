@@ -29,6 +29,14 @@ for a single run. See the [Viewer guide](../../../docs/VIEWER.md) for HMR.
   errors. Keep the disabled path's two reads. The standalone
   `collectSnapshot(adapter, roomStatus, report, tickNum, opts)` reads itself when
   `opts.roomObjects` is absent; an empty supplied array must be reused.
+- `viewerSingleSseSerialization` defaults to `false` and is independent from
+  frame capture. When enabled, lazily serialize the latest live frame as one
+  complete SSE event string on the first client delivery, then share it with
+  current and reconnecting clients. Skip serialization with no clients.
+  Clear the cached event on `broadcastStart` and HTTP server close. Preserve
+  replay of the last frame after `broadcastEnd` until the next
+  `broadcastStart`. Preserve payload, worker IPC and event order. Isolate
+  response write failures to their client and use HTTP response buffering.
 - For updates, compare the emitted IPC payload, SSE event, client listener
   and state transition in `client/src/App.jsx`. Update `src/lib/types.js`
   and `client/src/api/types.js` together for shared frame changes. Test initial

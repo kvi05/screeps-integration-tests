@@ -65,7 +65,9 @@ async function checkout(root, profile) {
         revision: rev.status === 0 ? rev.stdout.trim() : null,
         trackedChanges: changes.status === 0 ? Boolean(changes.stdout.trim()) : null,
         runtimeSha256: await runtimeDigest(root),
-        ...(profile === 'viewer' ? { viewerSha256: await sourceDigest(root, ['src/tools/viewer']) } : {}),
+        ...(['viewer', 'viewer-objects', 'viewer-sse'].includes(profile)
+            ? { viewerSha256: await sourceDigest(root, ['src/tools/viewer']) }
+            : {}),
         sit: load('./package.json').version,
         dependencies,
     };
@@ -73,8 +75,25 @@ async function checkout(root, profile) {
 
 function planSeries(options) {
     const { profile, workloads, runs, candidate, metricsEvery } = options;
+    const settings = ['room-observations', 'viewer-sse'].includes(profile) ? [0, 1, 3] : [metricsEvery];
     const matrix = workloads.flatMap((workload) =>
-        (profile === 'room-observations' ? [0, 1, 3] : [metricsEvery]).map((every) => {
+        settings.map((setting) => {
+            if (profile === 'viewer-sse') {
+                const clientCount = setting;
+                return {
+                    key: `${profile}/${workload}/clients-${clientCount}`,
+                    workload,
+                    clientCount,
+                    metrics: { rooms: false, bots: false, every: 0 },
+                    variants: [false, true].map((viewerSingleSseSerialization) => ({
+                        id: viewerSingleSseSerialization ? 'shared-serialization' : 'per-client-serialization',
+                        mode: 'viewer',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, viewerSingleSseSerialization },
+                    })),
+                };
+            }
+            const every = setting;
             const key = `${profile}/${workload}${profile === 'room-observations' ? `/metrics-${every || 'off'}` : ''}`;
             const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
             const metrics = { rooms: every > 0, bots: every > 0, every };
@@ -181,6 +200,8 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
             const { createViewerBenchmark } = require('./viewer');
             viewer = await createViewerBenchmark({
                 ...workerOptions,
+                clientCount: group.clientCount,
+                measureSseFanout: options.profile === 'viewer-sse',
                 cacheDir: runDir,
                 connectTimeoutMs: Math.min(options.timeoutMs, 5000),
                 signal,
@@ -235,6 +256,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         workload: group.workload,
         variant: variant.id,
         mode: variant.mode,
+        ...(group.clientCount === undefined ? {} : { clientCount: group.clientCount }),
         pair,
         scenario,
         expectedTicks: 1 + options.warmup + options.ticks,
@@ -249,6 +271,12 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
                               variant.mode !== 'engine' && workerOptions.optimizations.batchRoomObservations,
                           viewerSharedObjectRead:
                               variant.mode === 'viewer' && workerOptions.optimizations.viewerSharedObjectRead,
+                          ...(variant.mode === 'viewer'
+                              ? {
+                                    viewerSingleSseSerialization:
+                                        workerOptions.optimizations.viewerSingleSseSerialization,
+                                }
+                              : {}),
                       }
                     : null,
         },

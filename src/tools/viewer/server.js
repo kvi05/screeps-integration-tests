@@ -36,7 +36,7 @@ const DEFAULT_VIEWER_SPEED = 1000;
  * keeps the connection alive through idle proxies.
  *
  * @param {http.ServerResponse} res
- * @returns {{ send: (type:string, data?:*) => void, close: () => void }}
+ * @returns {{ send: (type:string, data?:*) => void, sendRaw: (event:string) => void, close: () => void }}
  */
 function openSse(res) {
     res.writeHead(200, {
@@ -45,17 +45,8 @@ function openSse(res) {
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
     });
-    res.write(': connected\n\n');
-
-    const heartbeat = setInterval(() => {
-        try {
-            res.write(': hb\n\n');
-        } catch {
-            /* connection gone */
-        }
-    }, SSE_HEARTBEAT_MS);
-
     let closed = false;
+    const heartbeat = setInterval(() => sendRaw(': hb\n\n'), SSE_HEARTBEAT_MS);
 
     function close() {
         if (closed) return;
@@ -68,7 +59,18 @@ function openSse(res) {
         }
     }
 
+    function sendRaw(event) {
+        if (closed) return;
+        try {
+            res.write(event);
+        } catch {
+            close();
+        }
+    }
+
     res.on('close', close);
+    res.on('error', close);
+    sendRaw(': connected\n\n');
 
     return {
         send(type, data) {
@@ -80,6 +82,7 @@ function openSse(res) {
                 close();
             }
         },
+        sendRaw,
         close,
     };
 }
@@ -196,6 +199,7 @@ async function createUiServer(opts = {}) {
 
     /** @type {Set<ReturnType<typeof openSse>>} */
     const sseClients = new Set();
+    const singleSseSerialization = opts.optimizations?.viewerSingleSseSerialization === true;
 
     /**
      * Latest resource stats per scenario worker (pid → stats payload).
@@ -209,10 +213,34 @@ async function createUiServer(opts = {}) {
     /** @type {{ state: string, tick: number, speed: number, scenario: string }} */
     const serverStatus = { state: 'idle', tick: 0, speed: DEFAULT_VIEWER_SPEED, scenario: '' };
 
-    /** @type {Object|null} Last broadcast frame — re-sent to late-connecting SSE clients */
+    /** @type {Object|null} Latest frame before encoding, or for legacy per-client serialization */
     let lastFrame = null;
+    /** @type {string|null} Complete SSE event, cached on first delivery in the optimized mode */
+    let lastFrameEvent = null;
+    /** @type {number|null} Latest frame's tick, retained for the stats endpoint after encoding */
+    let lastFrameTick = null;
     /** @type {Object|null} Last broadcast terrain — re-sent to late-connecting SSE clients */
     let lastTerrain = null;
+
+    /** @param {ReturnType<typeof openSse>} client */
+    function sendLastFrame(client) {
+        if (!singleSseSerialization) {
+            if (lastFrame) client.send('frame', lastFrame);
+            return;
+        }
+
+        if (lastFrame) {
+            const frame = lastFrame;
+            lastFrame = null;
+            try {
+                lastFrameEvent = `event: frame\ndata: ${JSON.stringify(frame)}\n\n`;
+            } catch {
+                // Skip an unencodable frame. A later frame can still be delivered.
+                return;
+            }
+        }
+        if (lastFrameEvent !== null) client.sendRaw(lastFrameEvent);
+    }
 
     /**
      * Reads and parses a JSON request body.
@@ -266,9 +294,7 @@ async function createUiServer(opts = {}) {
             if (lastTerrain) {
                 sse.send('terrain', lastTerrain);
             }
-            if (lastFrame) {
-                sse.send('frame', lastFrame);
-            }
+            sendLastFrame(sse);
             return;
         }
 
@@ -378,7 +404,7 @@ async function createUiServer(opts = {}) {
                         sseClients: sseClients.size,
                         memoryHistoryTicks: opts.memoryHistory ? opts.memoryHistory.size() : null,
                         replayBuffer: opts.lastStart ? opts.lastStart.replayBuffer || null : null,
-                        lastFrameTick: lastFrame && lastFrame.gameTime !== undefined ? lastFrame.gameTime : null,
+                        lastFrameTick,
                         // Scenario workers (child processes) — self-reported
                         // stats. The process section above covers ONLY the
                         // parent; scenarios run in forked workers.
@@ -830,16 +856,17 @@ async function createUiServer(opts = {}) {
                 },
 
                 /**
-                 * Broadcast a frame to all connected SSE clients.
+                 * Broadcast all frame fields (including _sentAt and _size) and
+                 * retain the latest frame for late-connecting clients.
                  *
                  * @param {Object} frame — the snapshot Frame
                  */
                 broadcast(frame) {
-                    // Keep the latest frame for late-connecting SSE clients
                     lastFrame = frame;
-                    // Forward all frame fields to SSE clients (including _sentAt, _size for metrics)
+                    lastFrameEvent = null;
+                    lastFrameTick = frame?.gameTime ?? null;
                     for (const client of sseClients) {
-                        client.send('frame', frame);
+                        sendLastFrame(client);
                     }
                 },
 
@@ -847,6 +874,8 @@ async function createUiServer(opts = {}) {
                     // New scenario — stale frames/terrain must not leak to
                     // late-connecting clients
                     lastFrame = null;
+                    lastFrameEvent = null;
+                    lastFrameTick = null;
                     lastTerrain = null;
                     for (const client of sseClients) {
                         client.send('start', { scenario, maxTicks, replayBuffer, paused });
@@ -939,6 +968,10 @@ async function createUiServer(opts = {}) {
                         client.close();
                     }
                     sseClients.clear();
+                    lastFrame = null;
+                    lastFrameEvent = null;
+                    lastFrameTick = null;
+                    lastTerrain = null;
                     return new Promise((res) => server.close(() => res()));
                 },
             };

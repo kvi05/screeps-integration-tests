@@ -163,6 +163,19 @@ rewind retain separate reads. The standalone frame collector accepts optional
 `opts.roomObjects`; if omitted it reads the
 objects itself. An explicitly supplied empty array is reused as-is.
 
+With `viewerSingleSseSerialization` enabled, the Viewer HTTP server lazily
+serializes the latest live frame into one complete SSE event string when a
+client first receives it. It shares that string with current and later or
+reconnecting clients while the frame remains latest, and skips serialization
+when no clients are connected. The cached event is reset on `broadcastStart`
+and HTTP server close. After `broadcastEnd`, the last frame remains available
+for replay until the next `broadcastStart`. The raw frame is retained until
+first serialization, then the encoded event and tick metadata are retained for
+reuse. SSE preserves the payload and event order and continues to use HTTP
+response buffering. Write failures are isolated to the affected client.
+The switch defaults to `false` and resolves independently from
+`viewerSharedObjectRead`.
+
 Benchmark reports distinguish requested and effective settings.
 
 ## CLI flags

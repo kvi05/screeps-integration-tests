@@ -87,6 +87,53 @@ describe('Viewer benchmark adapter', () => {
         }
     });
 
+    test.each([
+        [0, true, 0],
+        [3, false, 6],
+        [3, true, 2],
+    ])('measures fanout to %i clients with shared serialization %s', async (clientCount, enabled, count) => {
+        const viewer = await createViewerBenchmark({
+            frameworkRoot,
+            warmup: 1,
+            ticks: 2,
+            clientCount,
+            measureSseFanout: true,
+            optimizations: { viewerSingleSseSerialization: enabled },
+        });
+        try {
+            const frames = Array.from({ length: 4 }, (_, gameTime) => ({
+                type: 'viewer:frame',
+                gameTime,
+                console: ['комната'],
+            }));
+            for (const frame of frames) {
+                viewer.onWorkerMessage({ ...frame, _benchmarkSentNs: process.hrtime.bigint().toString() });
+            }
+            const measuredFrameBytes = frames
+                .slice(2)
+                .reduce((sum, frame) => sum + Buffer.byteLength(`event: frame\ndata: ${JSON.stringify(frame)}\n\n`), 0);
+            const result = await viewer.finish(2000);
+            expect(result).toMatchObject({
+                expectedFrames: 4,
+                complete: true,
+                fanout: {
+                    clientCount,
+                    workerFrames: 4,
+                    measuredSerializations: count,
+                    broadcastPreparationMs: { measured: { count: 2 } },
+                    measuredParentCpuUs: expect.any(Number),
+                    clients: Array.from({ length: clientCount }, () => ({
+                        receivedFrames: 4,
+                        measuredFrameBytes,
+                        sendToSseParseMs: { measured: { count: 2 } },
+                    })),
+                },
+            });
+        } finally {
+            await viewer.close();
+        }
+    });
+
     test('returns an incomplete result on delivery timeout and supports pre-aborted setup', async () => {
         const viewer = await createViewerBenchmark({ frameworkRoot, warmup: 0, ticks: 1 });
         try {

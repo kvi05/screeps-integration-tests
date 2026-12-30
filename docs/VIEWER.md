@@ -77,6 +77,26 @@ also remains usable on its own: callers may pass `opts.roomObjects` to reuse a
 read, while omitting that option makes it perform its own read. An empty array
 is a supplied result and does not trigger another read.
 
+### Shared SSE frame serialization
+
+The `viewerSingleSseSerialization` optimization is off by default. Set it to
+`true` in `optimizations` or set
+`SIT_OPT_VIEWER_SINGLE_SSE_SERIALIZATION=1` to enable it. The server lazily
+serializes the latest live frame into one complete SSE `frame` event string
+when a client first receives it, then reuses that event for connected clients
+and clients that connect or reconnect later while it is still the latest
+frame. With no connected clients, frame updates do not trigger SSE
+serialization. The cached event is cleared on `broadcastStart` and when the
+HTTP server closes. After `broadcastEnd`, the last frame remains available for
+replay until the next `broadcastStart`. The server retains the raw frame until
+it first serializes it, then keeps the encoded event and its tick metadata for
+reuse.
+
+The server forwards the full worker frame and sends `start`, terrain and
+frame events in that order. Each connection uses HTTP response buffering and
+handles its own write failures. The switch resolves independently from
+`viewerSharedObjectRead`.
+
 ## Configuration
 
 ```js

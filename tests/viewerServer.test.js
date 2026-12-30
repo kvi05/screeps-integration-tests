@@ -39,10 +39,11 @@ function httpGet(port, urlPath = '/') {
  * Connect to the SSE endpoint and collect events.
  *
  * @param {number} port
- * @param {number} [timeout=1000]
+ * @param {number} [timeout=300]
+ * @param {() => void} [onConnect]
  * @returns {Promise<{headers: Object, events: Array<{type:string,data:*}>}>}
  */
-function collectSseEvents(port, timeout = 300) {
+function collectSseEvents(port, timeout = 300, onConnect) {
     return new Promise((resolve, reject) => {
         const events = [];
         const req = http.get(`http://127.0.0.1:${port}/api/sse`, (res) => {
@@ -77,9 +78,19 @@ function collectSseEvents(port, timeout = 300) {
                 clearTimeout(timer);
                 resolve({ headers: res.headers, events });
             });
+            onConnect?.();
         });
 
         req.on('error', reject);
+    });
+}
+
+function connectSseClients(port, count) {
+    return Array.from({ length: count }, () => {
+        const { promise: connected, resolve, reject } = Promise.withResolvers();
+        const events = collectSseEvents(port, 150, resolve);
+        events.catch(reject);
+        return { connected, events };
     });
 }
 
@@ -196,14 +207,13 @@ describe('UiServer', () => {
     it('broadcast sends frame to SSE client', async () => {
         server = await createUiServer({ port: 0 });
 
-        // Connect SSE client and wait for the handshake
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 30)); // let SSE handshake complete
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
 
         // Send a frame via broadcast
         server.broadcast({ gameTime: 1, objects: [{ _id: 'test', type: 'spawn', x: 0, y: 0, room: 'W0N1' }] });
 
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         expect(events.length).toBeGreaterThanOrEqual(1);
         const frameEvent = events.find((e) => e.type === 'frame');
         expect(frameEvent).toBeDefined();
@@ -214,11 +224,11 @@ describe('UiServer', () => {
     it('broadcastStart sends start event', async () => {
         server = await createUiServer({ port: 0 });
 
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 30));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastStart('my-scenario', 100);
 
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const startEvent = events.find((e) => e.type === 'start');
         expect(startEvent).toBeDefined();
         expect(startEvent.data.scenario).toBe('my-scenario');
@@ -228,11 +238,11 @@ describe('UiServer', () => {
     it('broadcastTerrain sends terrain event', async () => {
         server = await createUiServer({ port: 0 });
 
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 30));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastTerrain({ W0N1: plainsRows() });
 
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const terrainEvent = events.find((e) => e.type === 'terrain');
         expect(terrainEvent).toBeDefined();
         expect(terrainEvent.data.W0N1).toHaveLength(50);
@@ -241,11 +251,11 @@ describe('UiServer', () => {
     it('broadcastEnd sends end event', async () => {
         server = await createUiServer({ port: 0 });
 
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 30));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastEnd('pass', 42);
 
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const endEvent = events.find((e) => e.type === 'end');
         expect(endEvent).toBeDefined();
         expect(endEvent.data.reason).toBe('pass');
@@ -255,16 +265,170 @@ describe('UiServer', () => {
     it('broadcast to multiple SSE clients', async () => {
         server = await createUiServer({ port: 0 });
 
-        const p1 = collectSseEvents(server.port, 300);
-        const p2 = collectSseEvents(server.port, 300);
-
-        // Wait for both SSE connections to establish
-        await new Promise((r) => setTimeout(r, 30));
+        const clients = connectSseClients(server.port, 2);
+        await Promise.all(clients.map(({ connected }) => connected));
         server.broadcast({ gameTime: 99, objects: [] });
 
-        const [{ events: e1 }, { events: e2 }] = await Promise.all([p1, p2]);
+        const [{ events: e1 }, { events: e2 }] = await Promise.all(clients.map(({ events }) => events));
         expect(e1.find((e) => e.type === 'frame')).toBeDefined();
         expect(e2.find((e) => e.type === 'frame')).toBeDefined();
+    });
+
+    it('serializes an enabled frame once and reuses it for late and reconnecting clients', async () => {
+        server = await createUiServer({
+            port: 0,
+            lastStart: { scenario: 'serial-test', maxTicks: 10, replayBuffer: 20 },
+            optimizations: { viewerSingleSseSerialization: true },
+        });
+
+        const firstClients = connectSseClients(server.port, 3);
+        await Promise.all(firstClients.map(({ connected }) => connected));
+
+        let serializations = 0;
+        const frame = {
+            gameTime: 71,
+            toJSON() {
+                serializations += 1;
+                return { gameTime: 71, objects: [{ _id: 'same-frame' }], _sentAt: 1234, _size: 456 };
+            },
+        };
+        server.broadcastStart('serial-test', 10, 20, false);
+        server.broadcastTerrain({ W0N1: plainsRows() });
+        server.broadcast(frame);
+
+        const firstResults = await Promise.all(firstClients.map(({ events }) => events));
+        expect(serializations).toBe(1);
+        for (const { events } of firstResults) {
+            expect(events.map((event) => event.type)).toEqual(['status', 'start', 'start', 'terrain', 'frame']);
+            expect(events.find((event) => event.type === 'frame').data).toEqual({
+                gameTime: 71,
+                objects: [{ _id: 'same-frame' }],
+                _sentAt: 1234,
+                _size: 456,
+            });
+        }
+
+        const late = await collectSseEvents(server.port, 120);
+        expect(late.events.map((event) => event.type)).toEqual(['status', 'start', 'terrain', 'frame']);
+        expect(late.events.find((event) => event.type === 'frame').data._sentAt).toBe(1234);
+        expect(late.events.find((event) => event.type === 'frame').data._size).toBe(456);
+        expect(serializations).toBe(1);
+
+        server.broadcastEnd('pass', 10);
+        const reconnected = await collectSseEvents(server.port, 120);
+        expect(reconnected.events.find((event) => event.type === 'frame').data).toEqual(
+            late.events.find((event) => event.type === 'frame').data,
+        );
+        expect(serializations).toBe(1);
+        expect(JSON.parse(await httpGet(server.port, '/api/stats')).viewer.lastFrameTick).toBe(71);
+    });
+
+    it('does not serialize enabled frames when there are no SSE clients', async () => {
+        server = await createUiServer({ port: 0, optimizations: { viewerSingleSseSerialization: true } });
+        const older = { toJSON: jest.fn(() => ({ gameTime: 1 })) };
+        const latest = { toJSON: jest.fn(() => ({ gameTime: 2 })) };
+
+        server.broadcast(older);
+        server.broadcast(latest);
+
+        expect(older.toJSON).not.toHaveBeenCalled();
+        expect(latest.toJSON).not.toHaveBeenCalled();
+        const { events } = await collectSseEvents(server.port, 120);
+        expect(events.find(({ type }) => type === 'frame').data).toEqual({ gameTime: 2 });
+        expect(older.toJSON).not.toHaveBeenCalled();
+        expect(latest.toJSON).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the enabled frame cache when a new Viewer run starts', async () => {
+        server = await createUiServer({
+            port: 0,
+            optimizations: { viewerSingleSseSerialization: true },
+        });
+        const [existingClient] = connectSseClients(server.port, 1);
+        await existingClient.connected;
+        server.broadcastTerrain({ W0N1: plainsRows() });
+        server.broadcast({ gameTime: 9, objects: [{ _id: 'previous-run' }] });
+        server.broadcastEnd('pass', 10);
+        server.broadcastStart('next-run', 10, 20, false);
+        const existing = await existingClient.events;
+        expect(existing.events.map((event) => event.type)).toEqual(['status', 'terrain', 'frame', 'end', 'start']);
+
+        const { events } = await collectSseEvents(server.port, 120);
+
+        expect(events.map((event) => event.type)).toEqual(['status']);
+    });
+
+    it('keeps per-client frame serialization when the switch is disabled', async () => {
+        server = await createUiServer({ port: 0, optimizations: { viewerSingleSseSerialization: false } });
+        const clients = connectSseClients(server.port, 2);
+        await Promise.all(clients.map(({ connected }) => connected));
+
+        let serializations = 0;
+        server.broadcast({
+            toJSON() {
+                serializations += 1;
+                return { gameTime: 72, _sentAt: 4321, _size: 12 };
+            },
+        });
+
+        const results = await Promise.all(clients.map(({ events }) => events));
+        expect(serializations).toBe(2);
+        expect(results[0].events.find((event) => event.type === 'frame').data).toEqual(
+            results[1].events.find((event) => event.type === 'frame').data,
+        );
+    });
+
+    it('isolates an enabled frame write error to the failed SSE client', async () => {
+        server = await createUiServer({ port: 0, optimizations: { viewerSingleSseSerialization: true } });
+
+        const requests = ['failed', 'healthy'].map(
+            (client) =>
+                new Promise((resolve, reject) => {
+                    const request = http.get(
+                        `http://127.0.0.1:${server.port}/api/sse`,
+                        { headers: { 'x-test-sse-client': client } },
+                        resolve,
+                    );
+                    request.on('error', reject);
+                }),
+        );
+        const [failedResponse, healthyResponse] = await Promise.all(requests);
+        const failedEnd = new Promise((resolve) => failedResponse.once('end', resolve));
+        failedResponse.resume();
+        healthyResponse.setEncoding('utf8');
+        const healthyFrames = new Promise((resolve) => {
+            let body = '';
+            healthyResponse.on('data', (chunk) => {
+                body += chunk;
+                if (body.includes('event: frame\ndata: {"gameTime":74,"objects":[]}\n\n')) resolve(body);
+            });
+        });
+        const originalWrite = http.ServerResponse.prototype.write;
+        let failedWrites = 0;
+        const writeSpy = jest.spyOn(http.ServerResponse.prototype, 'write').mockImplementation(function (
+            chunk,
+            ...args
+        ) {
+            if (this.req.headers['x-test-sse-client'] === 'failed' && String(chunk).startsWith('event: frame\n')) {
+                failedWrites++;
+                throw new Error('simulated client write failure');
+            }
+            return originalWrite.call(this, chunk, ...args);
+        });
+
+        try {
+            server.broadcast({ gameTime: 73, objects: [] });
+            expect(failedWrites).toBe(1);
+            await failedEnd;
+            server.broadcast({ gameTime: 74, objects: [] });
+            const healthyBody = await healthyFrames;
+            expect(failedWrites).toBe(1);
+            expect(healthyBody).toContain('event: frame\ndata: {"gameTime":73,"objects":[]}\n\n');
+        } finally {
+            writeSpy.mockRestore();
+            failedResponse.destroy();
+            healthyResponse.destroy();
+        }
     });
 
     it('/api/scenarios returns empty list when no dir set', async () => {
@@ -442,11 +606,10 @@ describe('UiServer', () => {
 
     it('broadcastStart sends SSE start event', async () => {
         server = await createUiServer({ port: 0 });
-        // Start SSE connection, then broadcast after a small delay
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 100));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastStart('test-scenario', 200);
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const startEvent = events.find((e) => e.type === 'start');
         expect(startEvent).toBeDefined();
         expect(startEvent.data).toEqual({ scenario: 'test-scenario', maxTicks: 200 });
@@ -454,10 +617,10 @@ describe('UiServer', () => {
 
     it('broadcastStart forwards replayBuffer in SSE start event', async () => {
         server = await createUiServer({ port: 0 });
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 100));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastStart('test-scenario', 200, 1500);
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const startEvent = events.find((e) => e.type === 'start');
         expect(startEvent).toBeDefined();
         expect(startEvent.data).toEqual({ scenario: 'test-scenario', maxTicks: 200, replayBuffer: 1500 });
@@ -465,10 +628,10 @@ describe('UiServer', () => {
 
     it('broadcastScenarioResult sends SSE scenario-result event', async () => {
         server = await createUiServer({ port: 0 });
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 100));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastScenarioResult({ scenario: 'test', status: 'pass', time: 100, totalTicks: 30 });
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const resultEvent = events.find((e) => e.type === 'scenario-result');
         expect(resultEvent).toBeDefined();
         expect(resultEvent.data).toEqual({ scenario: 'test', status: 'pass', time: 100, totalTicks: 30 });
@@ -476,10 +639,10 @@ describe('UiServer', () => {
 
     it('broadcastScenarioStatus sends SSE scenario-status event', async () => {
         server = await createUiServer({ port: 0 });
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 100));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.broadcastScenarioStatus('test', 'running');
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const statusEvent = events.find((e) => e.type === 'scenario-status');
         expect(statusEvent).toBeDefined();
         expect(statusEvent.data).toEqual({ scenario: 'test', status: 'running' });
@@ -487,10 +650,10 @@ describe('UiServer', () => {
 
     it('updateStatus broadcasts SSE status event', async () => {
         server = await createUiServer({ port: 0 });
-        const ssePromise = collectSseEvents(server.port, 300);
-        await new Promise((r) => setTimeout(r, 100));
+        const [client] = connectSseClients(server.port, 1);
+        await client.connected;
         server.updateStatus({ state: 'running', tick: 42, speed: 5 });
-        const { events } = await ssePromise;
+        const { events } = await client.events;
         const statusEvents = events.filter((e) => e.type === 'status');
         // First event is re-send on connect (idle), last event is the update
         const lastStatus = statusEvents[statusEvents.length - 1];

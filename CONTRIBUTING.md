@@ -136,6 +136,7 @@ contains the machine, revisions, settings and individual measurements.
 | `metrics`           | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.                                                    |
 | `viewer`            | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling.                                              |
 | `viewer-objects`    | Paired Viewer runs with shared `rooms.objects` reads disabled/enabled, one loopback SSE client, and matched 100-object workloads in 1/25 rooms.  |
+| `viewer-sse`        | Paired Viewer runs with shared SSE frame serialization disabled/enabled. Uses 1/25 rooms with zero, one and three loopback clients.              |
 | `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                          |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
@@ -149,6 +150,7 @@ node scripts/benchmark-ticks.js --profile metrics --workload dense-25rooms --met
 node scripts/benchmark-ticks.js --profile room-observations --runs 5 --output ticks-room-observations.json
 node scripts/benchmark-ticks.js --profile viewer --workload simple-25rooms --quick
 node scripts/benchmark-ticks.js --profile viewer-objects --runs 3 --warmup 6 --ticks 40 --output ticks-viewer-objects.json
+node scripts/benchmark-ticks.js --profile viewer-sse --runs 3 --warmup 4 --ticks 25 --output ticks-viewer-sse.json
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
 
@@ -173,6 +175,18 @@ response bytes and read duration, `afterTick` timing, full tick timing and
 frame delivery latency through SSE parsing. Pair results are invalidated if
 the game-state fingerprints differ. Start with `--quick`, then use repeated
 pairs on an otherwise idle machine.
+
+The `viewer-sse` profile alternates `SIT_OPT_VIEWER_SINGLE_SSE_SERIALIZATION`
+for `simple-1room` and `simple-25rooms`. Each pair keeps the world input, client
+count and other switches fixed. The benchmark checks the worker's frame
+sequence, delivery to every client, actual serialization counts and paired
+game-state fingerprints. The `viewer.fanout` result includes wall time for
+preparing and queuing each broadcast, CPU time spent in the parent thread
+during that work, and total parent process CPU during the measured frame
+window. Total CPU includes the loopback clients, which parse SSE in that
+process. Each connected client reports bytes for its measured SSE frame
+events and latency from worker send to SSE parse. A zero-client run reports
+worker frames and server-side measurements.
 
 Compare a patch and its base on the same host by passing the candidate's
 installed checkout to `--candidate`. The benchmark runs the same profile and
