@@ -28,6 +28,13 @@ Use `tests/worldTick.test.js` to verify the order and sample numbers after resto
   by user ID and record it by username. A missing user yields no bot sample.
   Keep sampling in orchestration. With `every: 3` and ticks 0–6 expect 0, 3, 6.
   Check the entity switch and disabled sampling separately.
+- With `batchRoomObservations` enabled, reuse the per-world post-step room
+  object observation for ownership, sampled room metrics and intermediate RCL.
+  Keep pre-step ownership in its original phase for event attribution. Keep
+  final RCL as a fresh finalization read so callbacks can mutate the controller
+  before the reported final value is collected. A shared observation failure
+  must reject the tick. Preserve the
+  independent `batchEventLogs` path and verify both switch combinations.
 - In `predicate.js` preserve the hard tick bound before Memory reads, then
   fresh Memory for predicate and signal evaluation. Exercise asynchronous
   predicates and the reported reason when a predicate throws.
@@ -37,7 +44,7 @@ Use `tests/worldTick.test.js` to verify the order and sample numbers after resto
 
 ## Verify the handoff
 
-Use `npm test -- --runInBand tests/metrics.test.js tests/ownership.test.js tests/eventLog.test.js`
+Use `npm test -- --runInBand tests/metrics.test.js tests/ownership.test.js tests/eventLog.test.js tests/worldTick.test.js tests/finalize.test.js`
 or the focused `tests/predicate.test.js` and `tests/snapshot.test.js`.
 Run `npm run test:integration -- --only metrics-multi-room` for sampling.
 For a new field check query and CSV behavior with [sit-assertions](../sit-assertions/SKILL.md)

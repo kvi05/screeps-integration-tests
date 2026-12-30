@@ -22,6 +22,11 @@ startup phase before changing retry, timeout or teardown behavior.
   pubsub and world operations. Extend this facade for new vendor interactions.
   The internal `hashGetMany(key, fields)` delegates to `hmget` and returns
   values in field order. Test the adapter boundary and rejected RPCs.
+  For `batchRoomObservations`, expose a room-object read that takes the
+  configured room names and an `includeAllObjects` boolean and returns a
+  `Map` keyed by room. Include all room objects for sampled metric ticks. For
+  other ticks, include only objects with a `user` field and room controllers. Keep
+  the room scope explicit and preserve rejected RPC errors for orchestration.
   `addBots` owns users, code and console subscriptions. Initial structures and
   controllers belong to materialization.
   Preserve the driver error marker when flattening pubsub console messages so

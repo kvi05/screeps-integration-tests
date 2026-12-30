@@ -26,7 +26,7 @@ function openEngineWorld(frameworkRoot, options, onTickTimings) {
 }
 
 function summarizePhase(steps) {
-    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs', 'eventLogRpcMs'];
+    const fields = ['serverMs', 'observationsMs', 'afterTickMs', 'finalizeMs', 'eventLogRpcMs', 'roomObjectReadMs'];
     const detail = Object.fromEntries(
         fields
             .filter((field) => steps.some((step) => Object.hasOwn(step, field)))
@@ -39,7 +39,48 @@ function summarizePhase(steps) {
             hmget: steps.reduce((sum, step) => sum + step.hmget, 0),
         };
     }
+    if (steps.some((step) => Object.hasOwn(step, 'roomObjectReads'))) {
+        phase.roomObjectReads = steps.reduce((sum, step) => sum + step.roomObjectReads, 0);
+        phase.roomObjectResponseBytes = steps.reduce((sum, step) => sum + step.roomObjectResponseBytes, 0);
+    }
     return phase;
+}
+
+/** Times rooms.objects reads and estimates returned JSON payload size per tick. */
+function trackRoomObjectReads(collection) {
+    const methods = { find: collection.find, findOne: collection.findOne };
+    let active;
+    for (const [name, method] of Object.entries(methods)) {
+        collection[name] = async function (...args) {
+            const sample = active;
+            if (!sample) return method.apply(this, args);
+            sample.roomObjectReads++;
+            const start = performance.now();
+            let readMs;
+            try {
+                const result = await method.apply(this, args);
+                readMs = performance.now() - start;
+                sample.roomObjectReadMs += readMs;
+                sample.roomObjectResponseBytes += Buffer.byteLength(JSON.stringify(result) ?? 'null');
+                return result;
+            } finally {
+                if (readMs === undefined) sample.roomObjectReadMs += performance.now() - start;
+            }
+        };
+    }
+    return {
+        start() {
+            active = { roomObjectReads: 0, roomObjectResponseBytes: 0, roomObjectReadMs: 0 };
+        },
+        finish() {
+            const sample = active;
+            active = undefined;
+            return sample;
+        },
+        restore() {
+            Object.assign(collection, methods);
+        },
+    };
 }
 
 /**
@@ -83,25 +124,28 @@ function trackEventLogRpc(env) {
 }
 
 /** Times only the call to advance the world. Checkpoints and validation stay outside the samples. */
-async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc) {
+async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc, roomObjectReads) {
     for (let i = 0; i < count; i++) {
         const tick = world.report.ticksRun;
         timing.latest = null;
         eventLogRpc?.start();
+        roomObjectReads?.start();
         const start = performance.now();
         let stepMs;
         let rpcSample;
+        let roomObjectSample;
         try {
             await world.tick();
             stepMs = performance.now() - start;
         } finally {
             rpcSample = eventLogRpc?.finish();
+            roomObjectSample = roomObjectReads?.finish();
         }
         if (world.report.ticksRun !== tick + 1) return 'TICK_COUNT';
         if (world.report.errors.length) return 'BOT_ERROR';
         if (world.report.frameworkWarnings.length) return 'OBSERVATION_ERROR';
         if (timing.required && !timing.latest) return 'DETAILED_TIMING_UNAVAILABLE';
-        steps.push({ stepMs, ...timing.latest, ...rpcSample });
+        steps.push({ stepMs, ...timing.latest, ...rpcSample, ...roomObjectSample });
         if ((i + 1) % 25 === 0) checkpoint();
     }
     return null;
@@ -140,6 +184,7 @@ async function runWorker(options, send) {
     const restoreFork = trackWindowsChildren(send);
     let world;
     let eventLogRpc;
+    let roomObjectReads;
     let inputs;
     let validation;
     let stage = 'setup';
@@ -196,6 +241,8 @@ async function runWorker(options, send) {
         phases.setupMs = performance.now() - start;
         if (!error) {
             if (options.measureEventLogRpc) eventLogRpc = trackEventLogRpc(world.server.common.storage.env);
+            if (options.measureRoomObservations)
+                roomObjectReads = trackRoomObjectReads(world.server.common.storage.db['rooms.objects']);
             const startingGameTime = await load.readGameTime(world);
             for (const [phase, count] of [
                 ['first', 1],
@@ -204,7 +251,7 @@ async function runWorker(options, send) {
             ]) {
                 stage = phase;
                 checkpoint();
-                error = await runSteps(world, count, samples[phase], timing, checkpoint, eventLogRpc);
+                error = await runSteps(world, count, samples[phase], timing, checkpoint, eventLogRpc, roomObjectReads);
                 if (error) break;
             }
             if (error) {
@@ -215,6 +262,16 @@ async function runWorker(options, send) {
                 const validationStart = performance.now();
                 try {
                     validation = await load.validate(world, 1 + warmup + ticks, startingGameTime);
+                    if (options.measureRoomObservations && validation.valid) {
+                        validation.roomReport = {
+                            finalRcl: Object.fromEntries(
+                                Object.entries(world.report.finalRcl).sort(([a], [b]) => a.localeCompare(b)),
+                            ),
+                            roomMetrics: Object.fromEntries(
+                                Object.entries(world.report.metrics.rooms).sort(([a], [b]) => a.localeCompare(b)),
+                            ),
+                        };
+                    }
                     status = validation.valid ? 'ok' : 'invalid';
                     if (!validation.valid) error = validation.error || 'GAME_STATE_INVALID';
                 } finally {
@@ -227,6 +284,7 @@ async function runWorker(options, send) {
         error = failure.code === 'ENGINE_CRASH' ? 'ENGINE_CRASH' : `${stage.toUpperCase()}_FAILED`;
     } finally {
         eventLogRpc?.restore();
+        roomObjectReads?.restore();
         failedStepTicks =
             (world?.report.ticksRun ?? 0) - Object.values(samples).reduce((sum, steps) => sum + steps.length, 0);
         if (world) {
@@ -265,4 +323,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { runWorker, runSteps, summarizePhase };
+module.exports = { runWorker, runSteps, summarizePhase, trackRoomObjectReads };

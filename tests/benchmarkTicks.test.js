@@ -2,7 +2,7 @@
 
 const { parseOptions } = require('../scripts/benchmark-ticks');
 const { planSeries } = require('../scripts/benchmark/series');
-const { runSteps, summarizePhase } = require('../scripts/benchmark/worker');
+const { runSteps, summarizePhase, trackRoomObjectReads } = require('../scripts/benchmark/worker');
 
 test('the default baseline creates five fresh alternating pairs for both real workloads', () => {
     const options = parseOptions([]);
@@ -70,11 +70,60 @@ test('event log pairs alternate only the room event log switch', () => {
     }
 });
 
+test('room observations pair the batch switch across workloads and sampling cadences', () => {
+    const options = parseOptions(['--profile', 'room-observations', '--quick'], {
+        SIT_OPT_BATCH_EVENT_LOGS: '1',
+    });
+    const { matrix, trials } = planSeries(options);
+    expect(matrix).toHaveLength(6);
+    expect(matrix.map(({ key }) => key)).toEqual([
+        'room-observations/simple-1room/metrics-off',
+        'room-observations/simple-1room/metrics-1',
+        'room-observations/simple-1room/metrics-3',
+        'room-observations/simple-25rooms/metrics-off',
+        'room-observations/simple-25rooms/metrics-1',
+        'room-observations/simple-25rooms/metrics-3',
+    ]);
+    expect(trials).toHaveLength(12);
+    for (const group of matrix) {
+        expect(group.variants.map(({ id }) => id)).toEqual(['legacy', 'batched']);
+        expect(group.variants.every(({ optimizations }) => optimizations.batchEventLogs)).toBe(true);
+        expect(group.variants.map(({ optimizations }) => optimizations.batchRoomObservations)).toEqual([false, true]);
+    }
+    expect(matrix.map(({ metrics }) => metrics.every)).toEqual([0, 1, 3, 0, 1, 3]);
+});
+
+test('measures room object RPC count, response bytes and duration during a tick', async () => {
+    const collection = {
+        async find() {
+            return [{ _id: 'room-object' }];
+        },
+        async findOne() {
+            return { _id: 'controller' };
+        },
+    };
+    const tracker = trackRoomObjectReads(collection);
+    tracker.start();
+    await collection.find({ room: 'W0N0' });
+    await collection.findOne({ room: 'W0N0' });
+    const sample = tracker.finish();
+    tracker.restore();
+    expect(sample).toMatchObject({
+        roomObjectReads: 2,
+        roomObjectResponseBytes:
+            Buffer.byteLength(JSON.stringify([{ _id: 'room-object' }])) +
+            Buffer.byteLength(JSON.stringify({ _id: 'controller' })),
+    });
+    expect(sample.roomObjectReadMs).toBeGreaterThanOrEqual(0);
+});
+
 test.each([
     ['--runs', '0'],
     ['--ticks', '1e3'],
     ['--workload', '../private.js'],
     ['--profile', 'cold', '--ticks', '1'],
+    ['--profile', 'room-observations', '--metrics-every', '7'],
+    ['--profile', 'room-observations', '--candidate', '.'],
     ['--candidate', '.'],
     ['--jobs', '2'],
 ])('rejects invalid benchmark options %p', (...args) => expect(() => parseOptions(args)).toThrow());
@@ -119,5 +168,19 @@ test('summarizes event log RPC durations and counts separately from the step', (
         p50Ms: 9,
         detail: { eventLogRpcMs: { p50Ms: 2 } },
         eventLogRpc: { hget: 0, hmget: 2 },
+    });
+});
+
+test('summarizes room object RPC and response bytes separately from tick time', () => {
+    expect(
+        summarizePhase([
+            { stepMs: 8, roomObjectReadMs: 1, roomObjectReads: 2, roomObjectResponseBytes: 120 },
+            { stepMs: 10, roomObjectReadMs: 3, roomObjectReads: 1, roomObjectResponseBytes: 80 },
+        ]),
+    ).toMatchObject({
+        p50Ms: 9,
+        detail: { roomObjectReadMs: { p50Ms: 2 } },
+        roomObjectReads: 3,
+        roomObjectResponseBytes: 200,
     });
 });

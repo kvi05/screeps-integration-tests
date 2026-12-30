@@ -16,6 +16,7 @@
  * - `env` — passthrough to `server.common.storage.env` (key-value storage)
  * - `pubsub` — passthrough to `server.common.storage.pubsub`
  * - `hashGetMany(key, fields)` — read hash fields in the supplied order
+ * - `readRoomObjects(roomNames, includeAllObjects)` — read and group room objects for one observation phase
  * - `world.reset()` — reset the server world
  * - `world.addRoom(name)` — create a room
  * - `world.getTerrain(name)` — get room terrain
@@ -35,6 +36,7 @@
  * @property {Object} env — passthrough to server.common.storage.env
  * @property {Object} pubsub — passthrough to server.common.storage.pubsub
  * @property {(key: string, fields: string[]) => Promise<(string|null|undefined)[]>} hashGetMany
+ * @property {(roomNames: string[], includeAllObjects: boolean) => Promise<Map<string, Object[]>>} readRoomObjects
  * @property {WorldFacade} world
  * @property {() => import('child_process').ChildProcess[]} getProcesses
  * @property {ScreepsServer} _server — raw ScreepsServer
@@ -106,6 +108,32 @@ function createStorageAdapter(server) {
                 throw new Error('Invalid storage hmget response');
             }
             return values;
+        },
+
+        /**
+         * Return an array for each requested room, including empty rooms.
+         * When metrics are skipped, only ownership candidates and controllers
+         * are needed. Reject failed reads. No state is retained between calls.
+         * @param {string[]} roomNames
+         * @param {boolean} includeAllObjects
+         * @returns {Promise<Map<string, Object[]>>}
+         */
+        readRoomObjects: async (roomNames, includeAllObjects) => {
+            /** @type {Map<string, Object[]>} */
+            const byRoom = new Map(roomNames.map((name) => [name, []]));
+            if (byRoom.size === 0) return byRoom;
+
+            const query = { room: { $in: roomNames } };
+            if (!includeAllObjects) {
+                query.$or = [{ user: { $exists: true } }, { type: 'controller' }];
+            }
+            const objects = await db['rooms.objects'].find(query);
+            if (!Array.isArray(objects)) throw new Error('Invalid storage room objects response');
+            for (const object of objects) {
+                if (typeof object?.room !== 'string') throw new Error('Invalid room in storage room objects response');
+                byRoom.get(object.room)?.push(object);
+            }
+            return byRoom;
         },
 
         world: {

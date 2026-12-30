@@ -143,9 +143,17 @@ with individual room reads and their usual error handling. The next tick can
 batch again. The default remains `false`, which uses individual reads.
 `world.getEventLog(room)` continues to read the requested room directly.
 
-Other switches retain the existing execution paths until their optimizations
-are implemented. Benchmark reports distinguish requested and effective
-settings.
+With `batchRoomObservations` enabled, post-step ownership, sampled room
+metrics and intermediate RCL reuse one room-object read scoped to the
+configured rooms. Sampled metric ticks include all room objects. Other ticks
+include objects with a `user` field and room controllers. Pre-step ownership is
+still read separately, and final RCL is read during finalization so it
+reflects changes made by tick hooks and callbacks. The switch defaults to
+`false` and resolves independently from `batchEventLogs`. If the shared read
+fails, the tick rejects after event logs have been collected and before event
+dispatch and hooks.
+
+Benchmark reports distinguish requested and effective settings.
 
 ## CLI flags
 

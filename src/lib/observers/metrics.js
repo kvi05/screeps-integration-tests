@@ -17,7 +17,7 @@ const {
 } = require('../../constants/screepsConstants');
 
 /**
- * @typedef {import('../storageAdapter').StorageAdapter} StorageAdapter
+ * @typedef {import('../runtime/storageAdapter').StorageAdapter} StorageAdapter
  * @typedef {import('../types').RoomMetrics} RoomMetrics
  * @typedef {import('../types').BotMetrics} BotMetrics
  * @typedef {import('../types').MetricsReport} MetricsReport
@@ -31,9 +31,15 @@ const {
  * @returns {Promise<RoomMetrics>}
  */
 async function collectMetrics(adapter, roomName) {
-    const { db } = adapter;
-    const objects = await db['rooms.objects'].find({ room: roomName });
+    const objects = await adapter.db['rooms.objects'].find({ room: roomName });
+    return metricsFromObjects(objects);
+}
 
+/**
+ * @param {Object[]} objects
+ * @returns {RoomMetrics}
+ */
+function metricsFromObjects(objects) {
     const controller = objects.find((o) => o.type === STRUCTURE_CONTROLLER);
     const spawns = objects.filter((o) => o.type === STRUCTURE_SPAWN);
     const towers = objects.filter((o) => o.type === STRUCTURE_TOWER);
@@ -163,4 +169,4 @@ function sampleBotMetrics(metricsReport, username, metrics, tick) {
     metricsReport.append('bots', username, tick, metrics);
 }
 
-module.exports = { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics };
+module.exports = { collectMetrics, metricsFromObjects, sampleMetrics, collectBotMetrics, sampleBotMetrics };

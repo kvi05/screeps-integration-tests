@@ -68,6 +68,73 @@ function createMockServer(overrides = {}) {
 // ─── Factory ─────────────────────────────────────────────────────────────────
 
 describe('createStorageAdapter', () => {
+    describe('readRoomObjects', () => {
+        it('reads requested rooms once and groups objects by room in request order', async () => {
+            const server = createMockServer();
+            const collection = server.common.storage.db['rooms.objects'];
+            collection.find.mockResolvedValue([
+                { _id: 'b1', room: 'W0N2', type: 'spawn' },
+                { _id: 'a1', room: 'W0N1', type: 'creep', user: 'bot' },
+                { _id: 'outside', room: 'W9N9', type: 'spawn' },
+            ]);
+            const adapter = createStorageAdapter(server);
+
+            const rooms = await adapter.readRoomObjects(['W0N2', 'W0N1'], true);
+
+            expect([...rooms]).toEqual([
+                ['W0N2', [{ _id: 'b1', room: 'W0N2', type: 'spawn' }]],
+                ['W0N1', [{ _id: 'a1', room: 'W0N1', type: 'creep', user: 'bot' }]],
+            ]);
+            expect(collection.find).toHaveBeenCalledTimes(1);
+            expect(collection.find).toHaveBeenCalledWith({ room: { $in: ['W0N2', 'W0N1'] } });
+        });
+
+        it('restricts unsampled reads to owned objects and controllers', async () => {
+            const server = createMockServer();
+            server.common.storage.db['rooms.objects'].find.mockResolvedValue([]);
+            const adapter = createStorageAdapter(server);
+
+            await adapter.readRoomObjects(['W0N1'], false);
+
+            expect(server.common.storage.db['rooms.objects'].find).toHaveBeenCalledWith({
+                room: { $in: ['W0N1'] },
+                $or: [{ user: { $exists: true } }, { type: 'controller' }],
+            });
+        });
+
+        it('skips the database for no rooms and creates empty arrays for requested rooms with no rows', async () => {
+            const server = createMockServer();
+            const adapter = createStorageAdapter(server);
+
+            await expect(adapter.readRoomObjects([], true)).resolves.toEqual(new Map());
+            await expect(adapter.readRoomObjects(['W0N1', 'W0N2'], true)).resolves.toEqual(
+                new Map([
+                    ['W0N1', []],
+                    ['W0N2', []],
+                ]),
+            );
+            expect(server.common.storage.db['rooms.objects'].find).toHaveBeenCalledTimes(1);
+        });
+
+        it('rejects storage failures and malformed responses', async () => {
+            const server = createMockServer();
+            const find = server.common.storage.db['rooms.objects'].find;
+            const failure = new Error('storage unavailable');
+            find.mockRejectedValueOnce(failure);
+            const adapter = createStorageAdapter(server);
+
+            await expect(adapter.readRoomObjects(['W0N1'], true)).rejects.toBe(failure);
+            find.mockResolvedValueOnce({});
+            await expect(adapter.readRoomObjects(['W0N1'], true)).rejects.toThrow(
+                'Invalid storage room objects response',
+            );
+            find.mockResolvedValueOnce([{ _id: 'missing-room' }]);
+            await expect(adapter.readRoomObjects(['W0N1'], true)).rejects.toThrow(
+                'Invalid room in storage room objects response',
+            );
+        });
+    });
+
     describe('hashGetMany', () => {
         it('returns aligned values from one backend call, preserving missing values', async () => {
             const server = createMockServer();

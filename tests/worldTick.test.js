@@ -53,6 +53,7 @@ async function setup(options = {}, order = [], onTickTimings) {
             get: record('memory', '{"ok":true}'),
         },
         hashGetMany: jest.fn(async (_key, rooms) => rooms.map((name) => JSON.stringify([{ objectId: name }]))),
+        readRoomObjects: jest.fn(),
     };
     const engineWatch = { dispose: jest.fn(), activate: (dispose) => dispose, race: jest.fn((p) => p) };
     prepareServer.mockImplementationOnce(async ({ optimizations }) => ({
@@ -70,7 +71,7 @@ async function setup(options = {}, order = [], onTickTimings) {
         rooms: [{ name: 'R' }],
         bots: [{ username: 'a' }],
         metrics: { every: 3, rooms: true, bots: true },
-        optimizations: { batchEventLogs: false },
+        optimizations: { batchEventLogs: false, batchRoomObservations: false },
         ...options,
     };
     const world = await (onTickTimings
@@ -210,7 +211,7 @@ test.each([false, true])('event reporting preserves room order with batchEventLo
     const { world, adapter } = await setup({
         rooms: names.map((name) => ({ name })),
         metrics: false,
-        optimizations: { batchEventLogs },
+        optimizations: { batchEventLogs, batchRoomObservations: false },
     });
     const log = (name) => (name === names[1] ? '{damaged' : JSON.stringify([{ objectId: name }]));
     adapter.env.hget.mockImplementation(async (_key, name) => log(name));
@@ -218,6 +219,7 @@ test.each([false, true])('event reporting preserves room order with batchEventLo
     await world.tick();
     expect(adapter.hashGetMany.mock.calls).toEqual(batchEventLogs ? [['events', names]] : []);
     expect(adapter.env.hget.mock.calls).toEqual(batchEventLogs ? [] : names.map((name) => ['events', name]));
+    expect(adapter.readRoomObjects).not.toHaveBeenCalled();
     expect(world.report.events).toEqual(
         names.filter((name) => name !== names[1]).map((objectId) => ({ tick: 0, objectId })),
     );
@@ -229,10 +231,110 @@ test.each([false, true])('event reporting preserves room order with batchEventLo
     expect(adapter.env.hget).toHaveBeenLastCalledWith('events', names[0]);
 });
 
+test.each([false, true])('shared observations preserve tick phases with batchEventLogs=%s', async (batchEventLogs) => {
+    const order = [];
+    let level = 2;
+    const onTick = jest.fn(async (world) => {
+        order.push('callback');
+        expect(world.report.finalRcl).toEqual({ R: level, S: 0 });
+        level++;
+    });
+    const { world, adapter } = await setup(
+        {
+            rooms: [{ name: 'R' }, { name: 'S' }],
+            metrics: { every: 3, rooms: true },
+            optimizations: { batchRoomObservations: true, batchEventLogs },
+            onTick,
+        },
+        order,
+    );
+    const log = JSON.stringify([{ objectId: 'lost' }, { objectId: 'new' }]);
+    const readLog = (name) => (name === 'R' ? log : '[]');
+    adapter.hashGetMany.mockImplementation(async (_key, rooms) => {
+        order.push('logs');
+        return rooms.map(readLog);
+    });
+    adapter.env.hget.mockImplementation(async (_key, name) => {
+        order.push('log');
+        return readLog(name);
+    });
+    adapter.readRoomObjects.mockImplementation(async () => {
+        order.push('shared');
+        return new Map([
+            [
+                'R',
+                [
+                    { _id: 'new', user: 'other', type: 'creep' },
+                    { type: 'controller', level },
+                ],
+            ],
+            ['S', []],
+        ]);
+    });
+    adapter.db['rooms.objects'].findOne = ({ room }) => {
+        order.push('rcl');
+        return room === 'R' ? { level } : null;
+    };
+
+    await world.tick(4);
+    expect(order).toEqual(
+        Array(4)
+            .fill([
+                'owners',
+                'owners',
+                'server',
+                ...(batchEventLogs ? ['logs'] : ['log', 'log']),
+                'shared',
+                'callback',
+                'memory',
+                'rcl',
+                'rcl',
+            ])
+            .flat(),
+    );
+    expect(adapter.readRoomObjects.mock.calls).toEqual(
+        [true, false, false, true].map((sample) => [['R', 'S'], sample]),
+    );
+    expect(collectMetrics).not.toHaveBeenCalled();
+    expect(world.report.objectOwners).toEqual({ lost: 'id', new: 'other' });
+    expect(world.report.events).toEqual(
+        [0, 1, 2, 3].flatMap((tick) => ['lost', 'new'].map((objectId) => ({ tick, objectId }))),
+    );
+    expect(world.report.metrics.series('rooms', 'R')).toEqual([
+        expect.objectContaining({ tick: 0, rcl: 2, creepCount: 1 }),
+        expect.objectContaining({ tick: 3, rcl: 5, creepCount: 1 }),
+    ]);
+    expect(world.report.metrics.series('rooms', 'S')).toEqual([
+        expect.objectContaining({ tick: 0, rcl: 0, creepCount: 0 }),
+        expect.objectContaining({ tick: 3, rcl: 0, creepCount: 0 }),
+    ]);
+    expect(world.report.finalRcl).toEqual({ R: 6, S: 0 });
+    expect(world.report.frameworkWarnings).toEqual([]);
+});
+
+test.each(['run', 'tick'])('%s rejects when the shared room read fails after collecting event logs', async (method) => {
+    const onTick = jest.fn();
+    const { world, adapter } = await setup({
+        rooms: [{ name: 'R' }, { name: 'S' }],
+        metrics: false,
+        optimizations: { batchRoomObservations: true, batchEventLogs: false },
+        onTick,
+    });
+    const failure = new Error('shared read failed');
+    adapter.readRoomObjects.mockRejectedValueOnce(failure);
+    await expect(world[method]()).rejects.toBe(failure);
+    expect(adapter.env.hget.mock.calls).toEqual([
+        ['events', 'R'],
+        ['events', 'S'],
+    ]);
+    expect(adapter.readRoomObjects).toHaveBeenCalledWith(['R', 'S'], false);
+    expect(onTick).not.toHaveBeenCalled();
+});
+
 test('a failed batch retries each room once and the next tick uses the batch again', async () => {
     const { world, adapter } = await setup({
         rooms: [{ name: 'R' }, { name: 'S' }],
-        optimizations: { batchEventLogs: true },
+        optimizations: { batchEventLogs: true, batchRoomObservations: false },
     });
     adapter.hashGetMany.mockRejectedValueOnce(new Error('batch unavailable'));
     adapter.env.hget.mockRejectedValueOnce(new Error('room unavailable'));

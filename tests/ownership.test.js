@@ -12,7 +12,7 @@
  * @file Unit tests for ownership.js
  */
 
-const { snapshotOwners, mergeOwners } = require('../src/lib/observers/ownership');
+const { snapshotOwners, ownersFromObjects, mergeOwners } = require('../src/lib/observers/ownership');
 
 // ─── Fake DB ──────────────────────────────────────────────────────────────
 
@@ -127,6 +127,22 @@ describe('snapshotOwners', () => {
         const owners = await snapshotOwners(adapter, 'W0N1');
 
         expect(owners).toEqual({});
+    });
+});
+
+describe('ownersFromObjects', () => {
+    it('captures owners from a shared room object read and skips unowned objects', () => {
+        expect(
+            ownersFromObjects([
+                { _id: 'spawn_1', user: 'bot_123' },
+                { _id: 'source_1', type: 'source' },
+                { _id: 'invader_1', user: '2' },
+            ]),
+        ).toEqual({ spawn_1: 'bot_123', invader_1: '2' });
+    });
+
+    it('returns an empty map for an empty room observation', () => {
+        expect(ownersFromObjects([])).toEqual({});
     });
 });
 

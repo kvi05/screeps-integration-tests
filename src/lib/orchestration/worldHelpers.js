@@ -140,8 +140,7 @@ function addIdAlias(doc) {
 
 /**
  * Reads the RCL of a room directly from the adapter's DB.
- * Sole RCL implementation — used by worldTick.js, finalization and
- * by the bound `getRcl` helper on WorldInstance.
+ * Used for standalone reads and finalization after mutations.
  *
  * @param {StorageAdapter} adapter
  * @param {string} roomName
@@ -150,6 +149,14 @@ function addIdAlias(doc) {
 async function getRoomRcl(adapter, roomName) {
     const { db } = adapter;
     const controller = await db['rooms.objects'].findOne({ room: roomName, type: 'controller' });
+    return getControllerLevel(controller);
+}
+
+/**
+ * @param {{level: number}|null|undefined} controller
+ * @returns {number}
+ */
+function getControllerLevel(controller) {
     return controller ? controller.level : 0;
 }
 
@@ -661,4 +668,4 @@ function createWorldHelpers(adapter, defaultBotUserId, roomToBotUserId, bots = u
     return helpers;
 }
 
-module.exports = { createWorldHelpers, getRoomRcl };
+module.exports = { createWorldHelpers, getRoomRcl, getControllerLevel };

@@ -177,12 +177,10 @@ the mockup server's global environment.
    ├─ for each tick:
    │   ├─ beforeTick hook and pre-tick ownership snapshot
    │   ├─ server.tick()
-   │   ├─ for each room:
-   │   │   ├─ readEventLog → accumulate → report.events
-   │   │   │   (event log is overwritten every tick by the engine,
-   │   │   │    so accumulateEvents appends each tick's entries)
-   │   │   ├─ snapshotOwners → mergeOwners
-   │   │   └─ collectMetrics → sampleMetrics → report.metrics.rooms
+   │   ├─ observe rooms:
+   │   │   ├─ individually: per room, process its event log, owners, sampled metrics and RCL
+   │   │   └─ with batchRoomObservations: process event logs, then share one read
+   │   │      for owners, sampled room metrics and intermediate RCL
    │   ├─ for each bot (if metrics.bots):
    │   │   └─ collectBotMetrics → sampleBotMetrics → report.metrics.bots
    │   ├─ events (declarative spawns)
@@ -227,6 +225,18 @@ capability. It preserves room order and parses each value independently.
 Empty room lists skip the read. A failed batch logs a tick warning and falls
 back to the existing per-room reads and diagnostics. The next tick can batch
 again. The public `world.getEventLog(room)` remains a single-room read.
+
+With `batchRoomObservations` enabled, the tick observer asks the storage
+adapter for one post-step room-object read scoped to the configured rooms.
+Sampled metric ticks include all room objects. Other ticks include objects
+with a `user` field and room controllers. The result is reused for post-step
+ownership, sampled room metrics and intermediate RCL. The pre-step ownership
+snapshot still runs before the engine step so events from destroyed objects
+retain their original attribution. The final RCL is read during finalization,
+after tick hooks and user callbacks have had their opportunity to mutate the
+world. The switch is independent of `batchEventLogs` and defaults to `false`.
+A failed shared observation read rejects the tick after event logs have been
+collected and before event dispatch and hooks.
 
 Tick semantics for the profiler are described in §6.
 

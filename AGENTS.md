@@ -49,6 +49,10 @@ Keep iteration and throttling in `world.js`. Both loops use `worldTick.js`
 for a single step and record samples against the pre-increment tick.
 Read room event logs after the engine step on every tick. When batching is
 enabled, preserve room order and retry individual rooms only if the batch fails.
+With `batchRoomObservations`, read configured rooms once after collecting event
+logs, reusing objects for ownership and RCL on every tick and room metrics on
+sampled ticks. Keep the pre-step owner snapshot and finalization RCL read in
+their existing phases. A failed room-object read must reject the tick.
 
 Use the [tick benchmark](./CONTRIBUTING.md#tick-performance-benchmark) for
 performance changes in the engine, world loop and Viewer. Keep timing optional,

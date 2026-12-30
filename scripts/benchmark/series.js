@@ -73,38 +73,53 @@ async function checkout(root, profile) {
 
 function planSeries(options) {
     const { profile, workloads, runs, candidate, metricsEvery } = options;
-    const matrix = workloads.map((workload) => {
-        const key = `${profile}/${workload}`;
-        const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
-        const metrics = { rooms: metricsEvery > 0, bots: metricsEvery > 0, every: metricsEvery };
-        if (profile === 'event-logs') {
-            return {
-                key,
-                workload,
-                metrics,
-                variants: [false, true].map((batchEventLogs) => ({
-                    id: batchEventLogs ? 'hmget' : 'hget',
-                    mode,
-                    frameworkRoot: ROOT,
-                    optimizations: { ...options.optimizations, batchEventLogs },
-                })),
-            };
-        }
-        if (profile === 'baseline') {
-            return {
-                key,
-                workload,
-                metrics,
-                variants: [
-                    { id: 'engine', mode: 'engine', frameworkRoot: ROOT },
-                    { id: 'sit', mode: 'headless', frameworkRoot: ROOT },
-                ],
-            };
-        }
-        const variants = [{ id: 'baseline', mode, frameworkRoot: ROOT }];
-        if (candidate) variants.push({ id: 'candidate', mode, frameworkRoot: candidate });
-        return { key, workload, metrics, variants };
-    });
+    const matrix = workloads.flatMap((workload) =>
+        (profile === 'room-observations' ? [0, 1, 3] : [metricsEvery]).map((every) => {
+            const key = `${profile}/${workload}${profile === 'room-observations' ? `/metrics-${every || 'off'}` : ''}`;
+            const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
+            const metrics = { rooms: every > 0, bots: every > 0, every };
+            if (profile === 'event-logs') {
+                return {
+                    key,
+                    workload,
+                    metrics,
+                    variants: [false, true].map((batchEventLogs) => ({
+                        id: batchEventLogs ? 'hmget' : 'hget',
+                        mode,
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, batchEventLogs },
+                    })),
+                };
+            }
+            if (profile === 'baseline') {
+                return {
+                    key,
+                    workload,
+                    metrics,
+                    variants: [
+                        { id: 'engine', mode: 'engine', frameworkRoot: ROOT },
+                        { id: 'sit', mode: 'headless', frameworkRoot: ROOT },
+                    ],
+                };
+            }
+            if (profile === 'room-observations') {
+                return {
+                    key,
+                    workload,
+                    metrics,
+                    variants: [false, true].map((batchRoomObservations) => ({
+                        id: batchRoomObservations ? 'batched' : 'legacy',
+                        mode: 'headless',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, batchRoomObservations },
+                    })),
+                };
+            }
+            const variants = [{ id: 'baseline', mode, frameworkRoot: ROOT }];
+            if (candidate) variants.push({ id: 'candidate', mode, frameworkRoot: candidate });
+            return { key, workload, metrics, variants };
+        }),
+    );
     const trials = matrix.flatMap((group) =>
         Array.from({ length: runs }, (_, index) => {
             const ordered = index % 2 === 0 ? group.variants : group.variants.toReversed();
@@ -116,9 +131,15 @@ function planSeries(options) {
 
 function fingerprintValidation(result) {
     if (!result.validation?.observation) return result;
-    const { observation, ...validation } = result.validation;
+    const { observation, roomReport, ...validation } = result.validation;
     const gameStateSha256 = createHash('sha256').update(JSON.stringify(observation)).digest('hex');
-    return { ...result, validation: { ...validation, gameStateSha256 } };
+    const roomReportSha256 = roomReport
+        ? createHash('sha256').update(JSON.stringify(roomReport)).digest('hex')
+        : undefined;
+    return {
+        ...result,
+        validation: { ...validation, gameStateSha256, ...(roomReportSha256 ? { roomReportSha256 } : {}) },
+    };
 }
 
 async function runOne(trial, scenario, options, tempRoot, signal) {
@@ -134,6 +155,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         metrics: group.metrics,
         optimizations: variant.optimizations ?? options.optimizations,
         measureEventLogRpc: options.profile === 'event-logs',
+        measureRoomObservations: options.profile === 'room-observations',
     };
     let runDir;
     let viewer;
@@ -210,6 +232,8 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
                     ? {
                           ...LEGACY_OPTIMIZATIONS,
                           batchEventLogs: variant.mode !== 'engine' && workerOptions.optimizations.batchEventLogs,
+                          batchRoomObservations:
+                              variant.mode !== 'engine' && workerOptions.optimizations.batchRoomObservations,
                       }
                     : null,
         },
@@ -227,7 +251,13 @@ function checkReproducibility(runs) {
         (run) => run.profile,
     );
     for (const group of byProfile.values()) {
-        if (new Set(group.map((run) => run.validation.gameStateSha256)).size > 1) {
+        if (
+            new Set(
+                group.map((run) =>
+                    JSON.stringify([run.validation.gameStateSha256, run.validation.roomReportSha256 ?? null]),
+                ),
+            ).size > 1
+        ) {
             for (const run of group) {
                 run.status = 'invalid';
                 run.stage = 'validation';

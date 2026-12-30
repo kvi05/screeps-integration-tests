@@ -30,6 +30,12 @@ and distinguish caller options, per-world state and worker-wide state.
    Preserve the internal `TickTimingsObserver` for the [tick benchmark](../../../CONTRIBUTING.md#tick-performance-benchmark).
    It receives one sample after a completed step and performs no I/O. Keep
    timers out of the default step when the observer is unset.
+   With `batchRoomObservations` enabled, the shared post-step room-object read
+   supplies ownership, sampled room metrics and intermediate RCL. Preserve
+   pre-step ownership for event attribution. Final RCL remains a finalization
+   read after callbacks. Resolve the switch independently from batched event
+   logs, and let a failed shared read reject the tick before event dispatch or
+   hooks.
 4. `run()` honors an existing stop reason, applies delay between ticks, exports
    profiles and finalizes on exit. `tick(n)` checks `until.maxTicks` on entry
    and shares the single-tick path. Preserve these differences when extracting code.

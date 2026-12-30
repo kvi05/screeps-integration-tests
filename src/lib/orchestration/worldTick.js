@@ -1,11 +1,18 @@
 'use strict';
 
 const { performance } = require('node:perf_hooks');
+const { STRUCTURE_CONTROLLER } = require('../../constants/screepsConstants');
 const { readEventLog, readEventLogs, accumulateEvents } = require('../observers/eventLog');
-const { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics } = require('../observers/metrics');
+const {
+    collectMetrics,
+    metricsFromObjects,
+    sampleMetrics,
+    collectBotMetrics,
+    sampleBotMetrics,
+} = require('../observers/metrics');
 const { checkStopCondition } = require('../observers/predicate');
-const { snapshotOwners, mergeOwners } = require('../observers/ownership');
-const { getRoomRcl } = require('./worldHelpers');
+const { snapshotOwners, ownersFromObjects, mergeOwners } = require('../observers/ownership');
+const { getRoomRcl, getControllerLevel } = require('./worldHelpers');
 
 /** @typedef {import('../types').WorldReport} WorldReport */
 
@@ -34,19 +41,20 @@ async function doServerTick(server, report, timings) {
  * @param {WorldReport} report
  * @param {import('../types').MetricsOpts} metricsConfig
  * @param {number} tickNum
- * @param {boolean} batchEventLogs
+ * @param {import('../types').Optimizations} optimizations
  */
-async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, batchEventLogs) {
+async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, optimizations) {
     const roomNames = Object.keys(roomStatus);
+    const sampleRooms = metricsConfig.rooms && metricsConfig.every > 0 && tickNum % metricsConfig.every === 0;
     let logs;
-    if (batchEventLogs && roomNames.length > 0) {
+    if (optimizations.batchEventLogs && roomNames.length > 0) {
         try {
             logs = await readEventLogs(adapter, roomNames);
         } catch (e) {
             report.frameworkWarnings.push(`eventLogs tick ${tickNum}: ${e?.message ?? String(e)}`);
         }
     }
-    for (const [index, name] of roomNames.entries()) {
+    async function observeLog(name, index) {
         try {
             const eventLog = logs ? logs[index] : await readEventLog(adapter, name);
             accumulateEvents(report, eventLog, tickNum);
@@ -54,19 +62,35 @@ async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickN
         } catch (e) {
             report.frameworkWarnings.push(`eventLog room ${name}: ${e?.message ?? String(e)}`);
         }
+    }
+
+    let objectsByRoom;
+    if (optimizations.batchRoomObservations && roomNames.length > 0) {
+        // Consume logs even if the shared object read fails and rejects the step.
+        for (const [index, name] of roomNames.entries()) {
+            await observeLog(name, index);
+        }
+        objectsByRoom = await adapter.readRoomObjects(roomNames, sampleRooms);
+    }
+
+    for (const [index, name] of roomNames.entries()) {
+        const objects = objectsByRoom?.get(name);
+        if (!objectsByRoom) {
+            await observeLog(name, index);
+        }
 
         // Owners snapshot
         try {
-            const owners = await snapshotOwners(adapter, name);
+            const owners = objects ? ownersFromObjects(objects) : await snapshotOwners(adapter, name);
             mergeOwners(report, owners);
         } catch (e) {
             report.frameworkWarnings.push(`ownersSnapshot room ${name}: ${e.message ?? String(e)}`);
         }
 
         // Metrics sampling
-        if (metricsConfig.rooms && metricsConfig.every > 0 && tickNum % metricsConfig.every === 0) {
+        if (sampleRooms) {
             try {
-                const metrics = await collectMetrics(adapter, name);
+                const metrics = objects ? metricsFromObjects(objects) : await collectMetrics(adapter, name);
                 sampleMetrics(report.metrics, name, metrics, tickNum);
             } catch (e) {
                 report.frameworkWarnings.push(`metrics room ${name} tick ${tickNum}: ${e.message ?? String(e)}`);
@@ -75,7 +99,9 @@ async function observeAllRooms(adapter, roomStatus, report, metricsConfig, tickN
 
         // RCL tracking (updated each tick for availability after tick())
         try {
-            report.finalRcl[name] = await getRoomRcl(adapter, name);
+            report.finalRcl[name] = objects
+                ? getControllerLevel(objects.find((object) => object.type === STRUCTURE_CONTROLLER))
+                : await getRoomRcl(adapter, name);
         } catch (e) {
             report.frameworkWarnings.push(`RCL room ${name}: ${e.message ?? String(e)}`);
         }
@@ -117,7 +143,8 @@ async function observeAllBots(adapter, bots, report, metricsConfig, tickNum) {
 /**
  * Bind a single step to one world's observers and callbacks. The caller
  * controls iteration, delay and final profile export. Hook and server errors
- * propagate to the caller. Observation failures become report warnings.
+ * and shared object read errors propagate to the caller. Individual
+ * observation failures become report warnings.
  *
  * @param {Object} deps
  * @param {import('../runtime/storageAdapter').StorageAdapter} deps.adapter
@@ -181,7 +208,7 @@ function createWorldTick({
         // server.tick() forever (signal-deaths are silent in the mockup).
         await engineWatch.race(doServerTick(server, report, timings));
         start = timings && performance.now();
-        await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, optimizations.batchEventLogs);
+        await observeAllRooms(adapter, roomStatus, report, metricsConfig, tickNum, optimizations);
         await observeAllBots(adapter, bots, report, metricsConfig, tickNum);
         if (timings) {
             timings.observationsMs += performance.now() - start;

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opt in to batched per-tick room event log reads with `batchEventLogs`.
   Failed batch reads fall back to individual room reads for the current tick.
 
+- Opt in to shared post-tick reads for room ownership, metrics and controller
+  levels with `batchRoomObservations`. Final controller levels still reflect
+  scenario mutations made during the tick.
+
 - The Viewer draws room-scoped `RoomVisual` commands on the live canvas and in buffered replay. [Viewer guide](./docs/VIEWER.md).
 
 - Development benchmarks for real Screeps ticks, SIT observations, Viewer

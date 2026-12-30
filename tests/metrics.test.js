@@ -14,7 +14,13 @@
  * @file Unit tests for metrics.js
  */
 
-const { collectMetrics, sampleMetrics, collectBotMetrics, sampleBotMetrics } = require('../src/lib/observers/metrics');
+const {
+    collectMetrics,
+    metricsFromObjects,
+    sampleMetrics,
+    collectBotMetrics,
+    sampleBotMetrics,
+} = require('../src/lib/observers/metrics');
 
 const STRUCTURE_SPAWN = 'spawn';
 const STRUCTURE_TOWER = 'tower';
@@ -159,6 +165,32 @@ describe('collectMetrics', () => {
         expect(m.energyAvailable).toBe(0);
         expect(m.energyCapacity).toBe(0);
         expect(m.creepCount).toBe(1);
+    });
+});
+
+describe('metricsFromObjects', () => {
+    it('computes metrics from a shared room observation', () => {
+        expect(
+            metricsFromObjects([
+                { type: STRUCTURE_CONTROLLER, level: 2, progress: 10 },
+                { type: STRUCTURE_SPAWN, name: 'S1', store: { energy: 50 }, storeCapacityResource: { energy: 300 } },
+                { type: TYPE_CREEPS, name: 'builder_1', hits: 100 },
+            ]),
+        ).toMatchObject({
+            rcl: 2,
+            rclProgress: 10,
+            energyAvailable: 50,
+            energyCapacity: 300,
+            spawnCount: 1,
+            creepCount: 1,
+            totalEnergy: 50,
+            totalHits: 100,
+            creepsByRole: { builder: 1 },
+        });
+    });
+
+    it('returns zero metrics for an empty room observation', () => {
+        expect(metricsFromObjects([])).toMatchObject({ rcl: 0, spawnCount: 0, creepCount: 0, totalEnergy: 0 });
     });
 });
 

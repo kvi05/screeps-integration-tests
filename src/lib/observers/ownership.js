@@ -13,7 +13,7 @@
  */
 
 /**
- * @typedef {import('../storageAdapter').StorageAdapter} StorageAdapter
+ * @typedef {import('../runtime/storageAdapter').StorageAdapter} StorageAdapter
  * @typedef {import('../types').WorldReport} WorldReport
  *
  * @typedef {Object<string,string>} OwnersMap
@@ -29,8 +29,15 @@
  * @returns {Promise<OwnersMap>} — map `{_id: user}`
  */
 async function snapshotOwners(adapter, roomName) {
-    const { db } = adapter;
-    const objects = await db['rooms.objects'].find({ room: roomName });
+    const objects = await adapter.db['rooms.objects'].find({ room: roomName });
+    return ownersFromObjects(objects);
+}
+
+/**
+ * @param {Object[]} objects
+ * @returns {OwnersMap}
+ */
+function ownersFromObjects(objects) {
     /** @type {OwnersMap} */
     const owners = {};
     for (const obj of objects) {
@@ -57,4 +64,4 @@ function mergeOwners(report, owners) {
     Object.assign(report.objectOwners, owners);
 }
 
-module.exports = { snapshotOwners, mergeOwners };
+module.exports = { snapshotOwners, ownersFromObjects, mergeOwners };

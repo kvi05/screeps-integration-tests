@@ -125,16 +125,17 @@ Use the baseline on an otherwise idle machine. Allow up to tens of minutes for
 the default series. The [recorded baseline](./docs/benchmarks/ticks-baseline.json)
 contains the machine, revisions, settings and individual measurements.
 
-| Profile      | Scope                                                                                               |
-| ------------ | --------------------------------------------------------------------------------------------------- |
-| `baseline`   | Paired direct engine and headless SIT steps for 1 and 25 active rooms                               |
-| `cold`       | World setup, the first SIT tick and disposal in each fresh worker                                   |
-| `engine`     | Direct `server.tick()` using the same initialized world and engine crash guard                      |
-| `headless`   | Full SIT steps with room and bot sampling disabled                                                  |
-| `event-logs` | Paired headless steps with per-room vs. batch event log RPCs in the same checkout                   |
-| `metrics`    | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.       |
-| `viewer`     | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling. |
-| `suite`      | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.             |
+| Profile             | Scope                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `baseline`          | Paired direct engine and headless SIT steps for 1 and 25 active rooms                                                                            |
+| `cold`              | World setup, the first SIT tick and disposal in each fresh worker                                                                                |
+| `engine`            | Direct `server.tick()` using the same initialized world and engine crash guard                                                                   |
+| `headless`          | Full SIT steps with room and bot sampling disabled                                                                                               |
+| `event-logs`        | Paired headless steps with per-room vs. batch event log RPCs in the same checkout                                                                |
+| `room-observations` | Paired headless steps with legacy vs. shared room object observations. Runs both room counts with sampling off, every tick and every third tick. |
+| `metrics`           | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.                                                    |
+| `viewer`            | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling.                                              |
+| `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                          |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
 `Game.time`. Choose `synthetic-1room` or `synthetic-25rooms` to exercise a
@@ -144,9 +145,21 @@ structures and creeps, and harvest events. Pass `--workload` once per workload.
 ```bash
 node scripts/benchmark-ticks.js --profile cold --quick --workload synthetic-1room
 node scripts/benchmark-ticks.js --profile metrics --workload dense-25rooms --metrics-every 5 --quick
+node scripts/benchmark-ticks.js --profile room-observations --runs 5 --output ticks-room-observations.json
 node scripts/benchmark-ticks.js --profile viewer --workload simple-25rooms --quick
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
+
+The `room-observations` profile keeps `batchEventLogs` at the resolved
+`SIT_OPT_BATCH_EVENT_LOGS` setting for every variant. It pairs the
+`batchRoomObservations` switch within each workload and metric cadence. The
+report includes room-object database call counts, estimated UTF-8 bytes from
+serialized responses, database-call time, observation time and full tick time.
+Database-call time ends before the byte estimate is serialized. The estimate
+adds a small measurement cost to observation and full-tick times. It fingerprints
+the workload observation, final RCL and sampled room metrics to check that paired
+variants produce the same result. Run this profile on an otherwise idle machine. Use
+`--quick` for a smoke run, then use repeated pairs for comparison.
 
 Compare a patch and its base on the same host by passing the candidate's
 installed checkout to `--candidate`. The benchmark runs the same profile and
