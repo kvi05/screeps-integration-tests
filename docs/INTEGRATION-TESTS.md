@@ -134,6 +134,13 @@ fingerprints. Startup rejects partial or incompatible sets.
 See [engine installation](../CONTRIBUTING.md#engine-installation) for updates.
 Benchmark results distinguish requested and effective settings.
 
+With `engineRoomGuard`, the runner shares one pending `ACCESSIBLE_ROOMS`
+read and timestamps the cache on successful completion. Preserve the vendor
+TTL condition. Missing values and failures do not populate the cache; a valid
+empty list does. The runtime must avoid retaining a grid built from a missing
+value. Keep `ACTIVE_ROOMS` activation independent and preserve the vendor
+path when the switch is off.
+
 Storage and its clients check `engineRpcV8` during connection setup with a
 JSON control exchange. The main client uses the mockup instance options,
 and the child roles use the environment supplied by that instance. Application

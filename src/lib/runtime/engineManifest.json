@@ -196,8 +196,8 @@
         },
         "@screeps/driver": {
             "lib/runtime/data.js": {
-                "sha256": "3977ebb57cbd08a3a801d1e82f7f08615c73a61f63dd0e22dbac901d9898c5cc",
-                "origin": "SIT T-0013, against https://github.com/screeps/driver (@screeps/driver 5.3.0).",
+                "sha256": "6f9a65687cb9661ab49ff7e1f4f4c568c66dd9c745cfe6644c61045d5ae6fa83",
+                "origin": "SIT T-0013 and T-0016, against https://github.com/screeps/driver (@screeps/driver 5.3.0).",
                 "license": "ISC",
                 "edits": [
                     {
@@ -211,6 +211,14 @@
                     {
                         "from": "            var modules = result[1] && result[1].modules || {};\n            for(var key in modules) {",
                         "to": "            var modules = result[1] && result[1].modules || {};\n            // Module name decoding mutates the object. Keep cached storage data private.\n            if (codeCacheEnabled) modules = {...modules};\n            for(var key in modules) {"
+                    },
+                    {
+                        "from": "function getAccessibleRooms() {",
+                        "to": "const roomGuardEnabled = process.env.SIT_OPT_ENGINE_ROOM_GUARD === '1';\n\nfunction getAccessibleRooms() {\n    if (roomGuardEnabled) {\n        const cache = accessibleRoomsCache;\n        if (cache.pending) return cache.pending;\n        if (cache.data != null && Date.now() <= cache.timestamp + 60000) return q.when(cache.data);\n\n        cache.pending = q.fcall(() => env.get(env.keys.ACCESSIBLE_ROOMS))\n            .then(data => {\n                if (data == null || data === '' || data === 'null') return;\n                cache.data = data;\n                cache.timestamp = Date.now();\n                return data;\n            })\n            .finally(() => { delete cache.pending; });\n        return cache.pending;\n    }"
+                    },
+                    {
+                        "from": "            return q.all([\n                db.users.find({_id: {$in: userIds}}),",
+                        "to": "            // Both the game API and WorldMapGrid parse this string. Only the\n            // temporary fallback must leave the isolate's grid uninitialized.\n            if (roomGuardEnabled && runtimeData.accessibleRooms == null) {\n                runtimeData.accessibleRooms = '[]';\n                runtimeData.sitMissingAccessibleRooms = true;\n            }\n\n            return q.all([\n                db.users.find({_id: {$in: userIds}}),"
                     }
                 ]
             },
@@ -242,6 +250,17 @@
                     {
                         "from": "        return true;\n    });\n};\n\nexports.getAllUsers",
                         "to": "        return true;\n    });\n}\n\nexports.getAllUsers"
+                    }
+                ]
+            },
+            "build/runtime.bundle.js": {
+                "sha256": "7738beeacd3106cf92cb713eb6cd2deb3de5bce7c2574cf363cd8fc3ec76bd9b",
+                "origin": "SIT T-0016, against https://github.com/screeps/driver (@screeps/driver 5.3.0).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "        if(!mapGrid) {\n            mapGrid = new WorldMapGrid(systemFunctions.JSON.parse(data.accessibleRooms), staticTerrainData);\n        }\n\n        data.mapGrid = mapGrid;",
+                        "to": "        if(!mapGrid && !data.sitMissingAccessibleRooms) {\n            mapGrid = new WorldMapGrid(systemFunctions.JSON.parse(data.accessibleRooms), staticTerrainData);\n        }\n\n        data.mapGrid = mapGrid || new WorldMapGrid([], staticTerrainData);"
                     }
                 ]
             }

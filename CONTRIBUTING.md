@@ -182,6 +182,7 @@ contains the machine, revisions, settings and individual measurements.
 | `code-cache`        | Paired headless runs with active code caching off/on and JSON RPC. Uses a small module, a 1.5 MiB module and a four-bot world.                     |
 | `engine-rpc`        | Paired JSON and V8 storage RPC runs in separate processes, with the code cache off. Uses one small bot and a 25-room world with a large bundle.    |
 | `engine-in-process` | Paired engine process layouts on 1 and 25 rooms, with all other optimizations off. Supports fixed `--jobs` and `--scenarios` for suite throughput. |
+| `room-guard`        | Paired headless ticks and concurrent driver lookups on a cold cache, at the TTL boundary and after expiry.                                         |
 | `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                            |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
@@ -199,6 +200,7 @@ node scripts/benchmark-ticks.js --profile viewer-sse --runs 3 --warmup 4 --ticks
 node scripts/benchmark-ticks.js --profile code-cache --runs 5 --warmup 10 --ticks 50 --output ticks-code-cache.json
 node scripts/benchmark-ticks.js --profile engine-rpc --runs 5 --warmup 10 --ticks 50 --output ticks-engine-rpc.json
 node scripts/benchmark-ticks.js --profile engine-in-process --runs 3 --warmup 10 --ticks 30 --jobs 2 --scenarios 2 --output ticks-engine-in-process.json
+node scripts/benchmark-ticks.js --profile room-guard --runs 5 --warmup 10 --ticks 50 --output ticks-room-guard.json
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
 
@@ -229,6 +231,18 @@ Reported RSS is the higher of the two summed samples. Process probes run
 outside timed ticks. Suite throughput includes process sampling, validation
 and worker startup and cleanup. Use `--jobs 1 --scenarios 1` for isolated
 latency runs and fixed values across both variants for a concurrent suite.
+
+The `room-guard` profile alternates `engineRoomGuard` in fresh workers.
+Compare full ticks in `phases.first` and `phases.measured` after checking
+the game-state fingerprints. After game validation a separate probe loads
+the installed driver's lookup with a private clock and the world's storage
+connection. Each measured tick adds one probe repetition with a fresh cache.
+Four simultaneous callers read the original list on cold start and at
+60,000 ms. At 60,001 ms the storage list changes to `[]` for the refresh.
+The probe restores the original value after each repetition. The `roomGuard`
+section reports batch p50/p95, storage reads and the fraction of missing
+or stale replies. These controlled races measure lookup behavior separately
+from live tick latency.
 
 The `room-observations` profile keeps `batchEventLogs` at the resolved
 `SIT_OPT_BATCH_EVENT_LOGS` setting for every variant. It pairs the

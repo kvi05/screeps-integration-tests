@@ -107,8 +107,9 @@ Each switch is independent. All default to `false`. Set boolean values in
 `optimizations`, or use the corresponding environment variable with the string
 `0` (off) or `1` (on). Other environment values are errors.
 The runtime passes engine switches to the selected server roles at launch.
-The installed engine supports `engineCodeCache`, `engineRpcV8` and
-`engineInProcess`. The two room switches are reserved for later patches.
+The installed engine supports `engineCodeCache`, `engineRpcV8`,
+`engineInProcess` and `engineRoomGuard`. `engineResetActiveRooms` is reserved
+for a later patch.
 
 | Config key                     | Environment variable                      |
 | ------------------------------ | ----------------------------------------- |
@@ -209,6 +210,14 @@ directly, while the worker's storage connection uses whichever codec
 Each world has its own process and storage port, including concurrent worlds
 in a single worker. Setting `engineInProcess` to `false` uses the ordinary
 storage, runner and processor children.
+
+With `engineRoomGuard` enabled, concurrent requests on a runner share one
+pending `ACCESSIBLE_ROOMS` read. The 60-second cache lifetime starts when
+the read succeeds. Missing values are not cached, and failed reads can be
+retried. A valid empty list (`[]`) is cached. The runtime does not retain a
+temporary empty map when the value is missing. This switch is independent of
+`ACTIVE_ROOMS` activation and defaults to `false`, preserving the vendor path
+when disabled.
 
 ## CLI flags
 

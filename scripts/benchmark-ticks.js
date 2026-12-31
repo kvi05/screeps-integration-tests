@@ -23,6 +23,7 @@ const PROFILES = [
     'code-cache',
     'engine-rpc',
     'engine-in-process',
+    'room-guard',
 ];
 const strings = [
     'profile',
@@ -55,6 +56,7 @@ const HELP = `Usage: node scripts/benchmark-ticks.js [options]
                        code-cache pairs active-code caching off/on and forces engineRpcV8 off.
                        engine-rpc pairs JSON/V8 framing with code cache off.
                        engine-in-process pairs the process layout with all other optimizations off.
+                       room-guard pairs concurrent accessible-room reads and full headless ticks.
   --workload <id>      Repeat for multiple workloads. Choices:
                        ${IDS.join(', ')}
   --quick              1 run per variant, 3 warmup ticks, 8 measured ticks
@@ -114,6 +116,7 @@ function parseOptions(args, env = process.env) {
             'code-cache',
             'engine-rpc',
             'engine-in-process',
+            'room-guard',
         ].includes(profile) &&
         values.candidate
     ) {

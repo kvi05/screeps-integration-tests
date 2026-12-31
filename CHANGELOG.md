@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connection checks that its roles agree on the codec. Both modes preserve the
   existing storage values and API.
 
+- Opt in to sharing accessible-room reads and guarding the first map
+  initialization with `engineRoomGuard`. Missing values and failed reads can
+  be retried.
+
 - Opt in to a single engine child per world with `engineInProcess`. The runner
   and processor call local storage directly. Use it in headless and Viewer
   scenarios, including snapshot restore.

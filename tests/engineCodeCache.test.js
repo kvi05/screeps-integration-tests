@@ -1,79 +1,12 @@
 'use strict';
 
 const { prepareEngineInstallation } = require('../src/lib/runtime/engineInstallation');
-
-function collection(findResult = []) {
-    return {
-        find: jest.fn().mockResolvedValue(findResult),
-        findEx: jest.fn().mockResolvedValue(findResult),
-        findOne: jest.fn().mockResolvedValue(findResult[0]),
-        removeWhere: jest.fn(),
-    };
-}
-
-function loadDriver(enabled) {
-    const previous = process.env.SIT_OPT_ENGINE_CODE_CACHE;
-    process.env.SIT_OPT_ENGINE_CODE_CACHE = enabled ? '1' : '0';
-    const db = {
-        users: collection([{ _id: 'one', activeSegments: [1] }]),
-        'users.code': collection(),
-        'users.console': collection([{ _id: 'console', expression: '1 + 1' }]),
-        'users.power_creeps': collection(),
-        'rooms.objects': collection([{ _id: 'controller', type: 'controller', room: 'W0N1' }]),
-        'rooms.flags': collection(),
-        rooms: collection(),
-        transactions: collection(),
-        'market.orders': collection(),
-        'market.stats': collection(),
-    };
-    const env = {
-        keys: {
-            MEMORY: 'memory:',
-            MEMORY_SEGMENTS: 'segments:',
-            ROOM_STATUS_DATA: 'roomStatus',
-            ACCESSIBLE_ROOMS: 'accessibleRooms',
-            ROOM_EVENT_LOG: 'roomEvents',
-        },
-        get: jest.fn(async (key) => (key.startsWith('memory:') ? '{"alive":true}' : 'null')),
-        hmget: jest.fn(async (key) => (key?.startsWith('segments:') ? ['kept'] : [])),
-    };
-    let subscription;
-    const stop = jest.fn(() => {
-        subscription.disconnect();
-        subscription = undefined;
-    });
-    const pubsub = {
-        sitWatchCode: jest.fn((invalidate, disconnect) => {
-            subscription = { invalidate, disconnect };
-            return stop;
-        }),
-    };
-    let data;
-    try {
-        jest.isolateModules(() => {
-            jest.doMock('@screeps/common', () => ({
-                storage: { db, env, pubsub },
-                configManager: { config: {} },
-                getGametime: async () => 1,
-            }));
-            jest.doMock('@screeps/driver/lib/bulk', () => ({}));
-            jest.doMock('@screeps/driver/lib/queue', () => ({}));
-            jest.doMock('@screeps/driver/lib/index', () => ({
-                mapById: (list) => Object.fromEntries(list.map((item) => [item._id, item])),
-            }));
-            data = require('@screeps/driver/lib/runtime/data');
-        });
-    } finally {
-        if (previous === undefined) delete process.env.SIT_OPT_ENGINE_CODE_CACHE;
-        else process.env.SIT_OPT_ENGINE_CODE_CACHE = previous;
-    }
-    return { data, db, pubsub, invalidate: (users) => subscription.invalidate(users), close: stop };
-}
+const { collection, loadDriver } = require('./helpers/loadDriver');
 
 beforeAll(() => prepareEngineInstallation());
 
 test('the disabled path reads active code on every call without subscribing', async () => {
-    const { data, db, pubsub } = loadDriver(false);
+    const { data, db, pubsub } = loadDriver();
     await data.get('one');
     await data.get('one');
     expect(db['users.code'].findOne.mock.calls).toEqual([
@@ -84,7 +17,7 @@ test('the disabled path reads active code on every call without subscribing', as
 });
 
 test('caches independently by user, including missing code, and keeps reading Memory, segments and console', async () => {
-    const { data, db, invalidate } = loadDriver(true);
+    const { data, db, invalidate } = loadDriver({ engineCodeCache: true });
     const original = { modules: { a$DOT$b: 'one' }, timestamp: 3 };
     const read = db['users.code'].findOne;
     read.mockResolvedValueOnce(original).mockResolvedValueOnce(null);
@@ -117,7 +50,7 @@ test('caches independently by user, including missing code, and keeps reading Me
 });
 
 test('shares the first load and retries after a storage rejection', async () => {
-    const { data, db } = loadDriver(true);
+    const { data, db } = loadDriver({ engineCodeCache: true });
     const read = db['users.code'].findOne.mockRejectedValueOnce(new Error('failed read'));
     await Promise.all([
         expect(data.get('one')).rejects.toThrow('failed read'),
@@ -130,7 +63,7 @@ test('shares the first load and retries after a storage rejection', async () => 
 });
 
 test.each([false, true])('a late read joins the new generation after invalidation (rejected: %s)', async (reject) => {
-    const { data, db, invalidate } = loadDriver(true);
+    const { data, db, invalidate } = loadDriver({ engineCodeCache: true });
     let finish;
     const pending = new Promise((resolve, rejectRead) => {
         finish = reject ? () => rejectRead(new Error('superseded read failed')) : resolve;
@@ -154,7 +87,7 @@ test.each([false, true])('a late read joins the new generation after invalidatio
 });
 
 test('disconnect clears the subscription and the same user ID reads fresh code from the next connection', async () => {
-    const { data, db, pubsub, close } = loadDriver(true);
+    const { data, db, pubsub, close } = loadDriver({ engineCodeCache: true });
     db['users.code'].findOne.mockResolvedValueOnce({ modules: { main: 'previous world' }, timestamp: 99 });
     expect(await data.get('one')).toMatchObject({ userCode: { main: 'previous world' } });
     close();

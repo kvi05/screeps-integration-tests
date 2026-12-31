@@ -111,6 +111,12 @@ the engine child and keep the worker's RPC codec independently selectable.
 Rollback startup and terminate failed or cancelled sessions. Preserve the
 original tick error if report finalization also fails.
 
+With `engineRoomGuard`, share one pending `ACCESSIBLE_ROOMS` read per runner.
+Timestamp successful completion and retain the vendor TTL condition. Do not
+cache missing values or failures. Cache a valid `[]` and avoid retaining a
+temporary grid when the value is missing. Keep `ACTIVE_ROOMS` independent
+and preserve the disabled path.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

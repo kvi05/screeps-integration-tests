@@ -407,6 +407,7 @@ async function runWorker(options, send) {
     let eventLogRpc;
     let roomObjectReads;
     let codeCacheProbe;
+    let roomGuard;
     let engineRpcRecords = [];
     let mainRpcProbe;
     let inputs;
@@ -598,6 +599,15 @@ async function runWorker(options, send) {
                             ),
                         };
                     }
+                    if (options.measureRoomGuard && validation.valid) {
+                        const { measureRoomGuard } = require('./roomGuardProbe');
+                        const { createStorageAdapter } = require('../../src/lib/runtime/storageAdapter');
+                        const { env } = createStorageAdapter(world.server);
+                        roomGuard = await measureRoomGuard(env, world.server.getOpts().sitEngineEnvironment, ticks);
+                        if (roomGuard.effective !== options.optimizations.engineRoomGuard || !roomGuard.valid) {
+                            throw new Error('Unexpected accessible-room cache behavior');
+                        }
+                    }
                     status = validation.valid ? 'ok' : 'invalid';
                     if (!validation.valid) error = validation.error || 'GAME_STATE_INVALID';
                 } finally {
@@ -648,6 +658,7 @@ async function runWorker(options, send) {
             },
         }),
         ...(options.measureEngineRpc && { engineRpc: createEngineRpcProbe(engineRpcRecords, ticks) }),
+        ...(roomGuard && { roomGuard }),
         stage: status === 'ok' ? 'complete' : stage,
         status,
         error,

@@ -74,6 +74,11 @@ startup phase before changing retry, timeout or teardown behavior.
   child owns its listener and native state until exit. Startup and tick
   command failures must reach the scenario, and disposal joins the child.
 
+- For `engineRoomGuard`, share the runner's pending `ACCESSIBLE_ROOMS` read.
+  Timestamp successful completion and preserve the vendor TTL condition. Do not
+  cache missing values or failed reads. A valid `[]` is cacheable. Do not retain
+  a grid built from a missing value or change `ACTIVE_ROOMS` activation.
+
 ## Verify by failure mode
 
 From the repository root run `npm test -- --runInBand tests/prepareServerRetry.test.js tests/engineWatch.test.js tests/cleanup.test.js`.
@@ -97,3 +102,7 @@ For the combined engine process, run `tests/engineSession.test.js`,
 and `world-control-flow` with the switch enabled. Verify Viewer stop and
 restart with a live worker, then use the `engine-in-process` benchmark
 profile for paired ticks and suite throughput.
+For room-guard changes, run `tests/engineRoomGuard.test.js`, the
+`runtime-room-guard` scenario and the `room-guard` benchmark profile.
+Check cold loads, TTL expiry, retries, map exits, snapshot restore and
+sequential worlds. Run `room-exits` with the switch off and on.

@@ -126,6 +126,19 @@ function planSeries(options) {
                     })),
                 };
             }
+            if (profile === 'room-guard') {
+                return {
+                    key: `${profile}/${workload}`,
+                    workload,
+                    metrics: { rooms: false, bots: false, every: 0 },
+                    variants: [false, true].map((engineRoomGuard) => ({
+                        id: engineRoomGuard ? 'guarded' : 'legacy',
+                        mode: 'headless',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...options.optimizations, engineRoomGuard },
+                    })),
+                };
+            }
             if (profile === 'engine-in-process') {
                 const base = { ...LEGACY_OPTIMIZATIONS };
                 return {
@@ -238,6 +251,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         measureCodeCache: options.profile === 'code-cache',
         measureEngineRpc: options.profile === 'engine-rpc',
         measureEngineInProcess: options.profile === 'engine-in-process',
+        measureRoomGuard: options.profile === 'room-guard',
     };
     let runDir;
     let viewer;
@@ -319,6 +333,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
                           engineRpcV8: workerOptions.optimizations.engineRpcV8,
                           engineCodeCache: workerOptions.optimizations.engineCodeCache,
                           engineInProcess: workerOptions.optimizations.engineInProcess,
+                          engineRoomGuard: result.roomGuard?.effective ?? workerOptions.optimizations.engineRoomGuard,
                           batchEventLogs: variant.mode !== 'engine' && workerOptions.optimizations.batchEventLogs,
                           batchRoomObservations:
                               variant.mode !== 'engine' && workerOptions.optimizations.batchRoomObservations,

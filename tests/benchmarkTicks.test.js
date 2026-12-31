@@ -57,6 +57,18 @@ test('resolves requested optimizations before planning a benchmark', () => {
     expect(() => parseOptions(['--quick'], { SIT_OPT_BATCH_EVENT_LOGS: 'true' })).toThrow('SIT_OPT_BATCH_EVENT_LOGS');
 });
 
+test('room-guard alternates only the accessible-room setting', () => {
+    const options = parseOptions(['--profile', 'room-guard', '--runs', '2'], {
+        SIT_OPT_ENGINE_RESET_ACTIVE_ROOMS: '1',
+    });
+    const { trials } = planSeries(options);
+    expect(trials.map(({ variant }) => variant.optimizations.engineRoomGuard)).toEqual([false, true, true, false]);
+    for (const { variant } of trials) {
+        expect(variant.optimizations).toEqual({ ...options.optimizations, engineRoomGuard: variant.id === 'guarded' });
+    }
+    expect(() => parseOptions(['--profile', 'room-guard', '--candidate', '.'])).toThrow('one checkout');
+});
+
 test('code-cache profile creates fresh pairs with engine RPC V8 disabled', () => {
     const options = parseOptions(['--profile', 'code-cache', '--runs', '2'], { SIT_OPT_ENGINE_RPC_V8: '1' });
     const { matrix, trials } = planSeries(options);

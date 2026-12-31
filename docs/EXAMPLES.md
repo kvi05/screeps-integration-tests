@@ -431,6 +431,15 @@ exercises active code replacement with the engine cache enabled. It verifies
 that updated code can read prior Memory and that the next world starts fresh.
 Run it with `npm run test:integration -- --only runtime-code-change`.
 
+### Room map initialization
+
+The [runtime-room-guard scenario](../examples/scenarios/runtime-room-guard.scenario.js)
+checks exits and routes on the first tick with the room guard enabled. It
+restores a snapshot and then starts an independent world with a different
+topology. In that world the first tick sees a missing room list. The next
+tick must find the expected route in the same isolate. Run it with
+`npm run test:integration -- --only runtime-room-guard`.
+
 ## Related documents
 
 - [GETTING-STARTED.md](./GETTING-STARTED.md) — quick start
