@@ -22,6 +22,7 @@ const PROFILES = [
     'viewer-sse',
     'code-cache',
     'engine-rpc',
+    'engine-in-process',
 ];
 const strings = [
     'profile',
@@ -53,6 +54,7 @@ const HELP = `Usage: node scripts/benchmark-ticks.js [options]
                        viewer-sse pairs SSE serialization off/on for 0, 1 and 3 clients.
                        code-cache pairs active-code caching off/on and forces engineRpcV8 off.
                        engine-rpc pairs JSON/V8 framing with code cache off.
+                       engine-in-process pairs the process layout with all other optimizations off.
   --workload <id>      Repeat for multiple workloads. Choices:
                        ${IDS.join(', ')}
   --quick              1 run per variant, 3 warmup ticks, 8 measured ticks
@@ -98,21 +100,30 @@ function parseOptions(args, env = process.env) {
               ? ['rpc-v8-small', 'rpc-v8-dense']
               : profile === 'viewer-objects'
                 ? ['viewer-100objects-1room', 'simple-25rooms']
-                : ['baseline', 'event-logs', 'room-observations', 'viewer-sse'].includes(profile)
+                : ['baseline', 'event-logs', 'room-observations', 'viewer-sse', 'engine-in-process'].includes(profile)
                   ? ['simple-1room', 'simple-25rooms']
                   : [defaultWorkload]);
     if (!workloads.every((id) => IDS.includes(id))) throw new Error(`--workload must be one of ${IDS.join(', ')}`);
     if (profile === 'baseline' && values.candidate) throw new Error('--candidate requires a specific profile');
     if (
-        ['event-logs', 'room-observations', 'viewer-objects', 'viewer-sse', 'code-cache', 'engine-rpc'].includes(
-            profile,
-        ) &&
+        [
+            'event-logs',
+            'room-observations',
+            'viewer-objects',
+            'viewer-sse',
+            'code-cache',
+            'engine-rpc',
+            'engine-in-process',
+        ].includes(profile) &&
         values.candidate
     ) {
         throw new Error(`${profile} compares flags in one checkout`);
     }
-    if (profile !== 'suite' && (values.jobs !== undefined || values.scenarios !== undefined)) {
-        throw new Error('--jobs and --scenarios require --profile suite');
+    if (
+        !['suite', 'engine-in-process'].includes(profile) &&
+        (values.jobs !== undefined || values.scenarios !== undefined)
+    ) {
+        throw new Error('--jobs and --scenarios require --profile suite or engine-in-process');
     }
     if (profile !== 'metrics' && values['metrics-every'] !== undefined)
         throw new Error('--metrics-every requires --profile metrics');
@@ -132,7 +143,7 @@ function parseOptions(args, env = process.env) {
         timing,
         metricsEvery: profile === 'metrics' ? integer('metrics-every', 1, 1) : 0,
         jobs: integer('jobs', 1, 1, 1024),
-        scenarios: profile === 'suite' ? integer('scenarios', 4, 1, 1000) : 1,
+        scenarios: ['suite', 'engine-in-process'].includes(profile) ? integer('scenarios', 4, 1, 1000) : 1,
         candidate: values.candidate ? path.resolve(values.candidate) : undefined,
         bundlePath: values.bundle ? path.resolve(values.bundle) : undefined,
         output: values.output ? path.resolve(values.output) : undefined,

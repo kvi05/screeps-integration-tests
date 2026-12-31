@@ -30,6 +30,16 @@ A typical workflow moves between the two: reproduce a problem in the
 viewer, pin it down with manual state edits and snapshots, then encode it as
 a scenario with assertions and let CI guard it.
 
+## Engine process layout
+
+Both batch and live mode support [`engineInProcess`](./CONFIG.md#optimization-switches).
+The default mockup starts separate children for storage, the runner and the
+processor. With the switch enabled, each world starts one engine child inside
+its scenario's process tree. It runs the engine stages and owns its storage.
+Each worker can restart or dispose a world independently, including when a
+Viewer run is stopped or replaced. Scenarios use the same world and snapshot
+APIs with either layout.
+
 ## What live mode adds over batch
 
 - **Realtime controls** — pause, step a single tick, change speed, jump

@@ -20,8 +20,8 @@
 // ─── Server ─────────────────────────────────────────────────────────────────
 
 /**
- * ScreepsServer from @cool-andre/screeps-server-mockup.
- * @typedef {import('@cool-andre/screeps-server-mockup').ScreepsServer} ScreepsServer
+ * Mockup server or the dedicated engine session with the same storage and tick interface.
+ * @typedef {import('@cool-andre/screeps-server-mockup').ScreepsServer | import('./runtime/engineSession').EngineSession} ScreepsServer
  */
 
 /**

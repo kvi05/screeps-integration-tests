@@ -50,20 +50,25 @@ async function checkPackage(root, compareCheckout) {
     const { createWorld, spec } = installedRequire('screeps-integration-tests');
     const { assertBotWorked, assertNoErrors } = installedRequire('screeps-integration-tests/assertions');
     const ticks = 5;
-    const world = await createWorld({
-        rooms: [spec.baseRoom('W0N1')],
-        bots: [{ username: 'bot', rooms: 'W0N1' }],
-        distDir: config.distDir,
-        ticks,
-        optimizations: require(path.join(root, 'src/lib/config/optimizations')).LEGACY_OPTIMIZATIONS,
-    });
-    try {
-        await world.run();
-        assertBotWorked(world.report);
-        assertNoErrors(world.report);
-        assert.equal(world.report.ticksRun, ticks);
-    } finally {
-        await world.dispose();
+    const { LEGACY_OPTIMIZATIONS } = require(path.join(root, 'src/lib/config/optimizations'));
+    const hasEngineSession = fs.existsSync(path.join(root, 'src/lib/runtime/engineSession.js'));
+    for (const engineInProcess of hasEngineSession ? [false, true] : [false]) {
+        const world = await createWorld({
+            rooms: [spec.baseRoom('W0N1')],
+            bots: [{ username: 'bot', rooms: 'W0N1' }],
+            distDir: config.distDir,
+            ticks,
+            optimizations: { ...LEGACY_OPTIMIZATIONS, engineInProcess },
+        });
+        try {
+            if (engineInProcess) assert.ok(world.server.processes.engine_session?.pid);
+            await world.run();
+            assertBotWorked(world.report);
+            assertNoErrors(world.report);
+            assert.equal(world.report.ticksRun, ticks);
+        } finally {
+            await world.dispose();
+        }
     }
 
     if (compareCheckout) {

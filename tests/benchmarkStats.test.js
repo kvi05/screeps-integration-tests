@@ -7,6 +7,7 @@ const {
     summarizeRunPhases,
     comparePairedLatencies,
     comparePairedSuites,
+    comparePairedProcessMetrics,
 } = require('../scripts/benchmark/stats');
 
 describe('benchmark statistics', () => {
@@ -17,6 +18,38 @@ describe('benchmark statistics', () => {
             p50Ms: 30,
             p95Ms: 48,
             tps: 1000 / 30,
+        });
+    });
+
+    test('compares process count, accumulated CPU and RSS on matched engine scenarios', () => {
+        const runs = [
+            {
+                profile: 'engine-in-process/simple-1room',
+                pair: 1,
+                scenario: 1,
+                variant: 'multi-process',
+                status: 'ok',
+                engineProcess: { processCount: 3, cpuMs: 100, rssBytes: 3000 },
+            },
+            {
+                profile: 'engine-in-process/simple-1room',
+                pair: 1,
+                scenario: 1,
+                variant: 'in-process',
+                status: 'ok',
+                engineProcess: { processCount: 1, cpuMs: 80, rssBytes: 2500 },
+            },
+        ];
+        expect(
+            comparePairedProcessMetrics(runs, {
+                profile: 'engine-in-process/simple-1room',
+                baselineVariant: 'multi-process',
+                candidateVariant: 'in-process',
+            }),
+        ).toMatchObject({
+            processCount: { usedPairCount: 1, pairs: [{ baseline: 3, candidate: 1, absolute: -2 }] },
+            cpuMs: { usedPairCount: 1, pairs: [{ baseline: 100, candidate: 80, absolute: -20 }] },
+            rssBytes: { usedPairCount: 1, pairs: [{ baseline: 3000, candidate: 2500, absolute: -500 }] },
         });
     });
 
@@ -133,6 +166,42 @@ describe('benchmark statistics', () => {
         expect(result.metrics.measuredP95Ms.absoluteMs).toMatchObject({ count: 2, min: -5, max: 4 });
         expect(result.metrics.firstTickMs.absoluteMs).toMatchObject({ count: 2, min: 0, max: 2 });
         expect(result.metrics.setupMs.absoluteMs).toMatchObject({ count: 2, min: -2, max: 2 });
+    });
+
+    test('matches per-world latency pairs within suite batches', () => {
+        const worldRun = (variant, scenario, setupMs, firstMs, engineFirstMs, measuredMs, engineMeasuredMs) => ({
+            profile: 'engine-in-process/simple-25rooms',
+            variant,
+            pair: 1,
+            scenario,
+            status: 'ok',
+            phases: {
+                setupMs,
+                first: { totalMs: firstMs, detail: { serverMs: { totalMs: engineFirstMs } } },
+                measured: { p50Ms: measuredMs, detail: { serverMs: { p50Ms: engineMeasuredMs } } },
+            },
+        });
+        const result = comparePairedLatencies(
+            [
+                worldRun('multi-process', 1, 200, 300, 250, 150, 100),
+                worldRun('in-process', 1, 220, 260, 210, 50, 20),
+                worldRun('multi-process', 2, 210, 310, 260, 160, 110),
+                worldRun('in-process', 2, 230, 270, 220, 60, 30),
+            ],
+            {
+                profile: 'engine-in-process/simple-25rooms',
+                baselineVariant: 'multi-process',
+                candidateVariant: 'in-process',
+            },
+        );
+        expect(result.metrics.setupMs).toMatchObject({
+            usedPairCount: 2,
+            pairs: [{ pair: '1/scenario-1' }, { pair: '1/scenario-2' }],
+        });
+        expect(result.metrics.firstTickMs.absoluteMs).toMatchObject({ count: 2, min: -40, max: -40 });
+        expect(result.metrics.firstEngineTickMs.absoluteMs).toMatchObject({ count: 2, min: -40, max: -40 });
+        expect(result.metrics.measuredP50Ms.absoluteMs).toMatchObject({ count: 2, min: -100, max: -100 });
+        expect(result.metrics.measuredEngineTickP50Ms.absoluteMs).toMatchObject({ count: 2, min: -80, max: -80 });
     });
 
     test('compares only unique complete paired suite trials by end-to-end TPS', () => {

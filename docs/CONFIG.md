@@ -106,9 +106,9 @@ npx screeps-integration-tests --build
 Each switch is independent. All default to `false`. Set boolean values in
 `optimizations`, or use the corresponding environment variable with the string
 `0` (off) or `1` (on). Other environment values are errors.
-The installed mockup passes engine switches to its roles when they start.
-The installed engine patches implement `engineCodeCache` and `engineRpcV8`.
-The remaining engine switches are reserved for later patches.
+The runtime passes engine switches to the selected server roles at launch.
+The installed engine supports `engineCodeCache`, `engineRpcV8` and
+`engineInProcess`. The two room switches are reserved for later patches.
 
 | Config key                     | Environment variable                      |
 | ------------------------------ | ----------------------------------------- |
@@ -191,8 +191,8 @@ copies the runtime payload into the isolate. Code publishers should supply a
 higher timestamp to trigger the driver's isolate reset. With the switch off,
 the runner reads active code from storage on every tick.
 
-With `engineRpcV8` enabled, the separate storage, main, runner and processor
-roles use V8 serialization for storage RPC payloads. Each connection checks
+With `engineRpcV8` enabled, storage and its clients use V8 serialization for
+storage RPC payloads. Each connection checks
 the configured codec before sending ordinary RPCs. A mismatch identifies the
 client role and the configured codecs. Connections repeat the check after a
 storage restart. The four-byte frame length, storage API and JSON value
@@ -200,6 +200,15 @@ semantics are unchanged. For example, undefined object properties are omitted,
 undefined array entries become `null`, and Buffers use their JSON shape. The
 switch defaults to `false` for JSON payloads and is independent of
 `engineCodeCache` and engine execution mode.
+
+With `engineInProcess` enabled, a world owns one child process that runs the
+main tick, runner, processor and storage. The scenario worker still owns the
+world API, report and Viewer hooks. The engine calls its local storage
+directly, while the worker's storage connection uses whichever codec
+`engineRpcV8` selects. `engineCodeCache` applies to the runner in either mode.
+Each world has its own process and storage port, including concurrent worlds
+in a single worker. Setting `engineInProcess` to `false` uses the ordinary
+storage, runner and processor children.
 
 ## CLI flags
 

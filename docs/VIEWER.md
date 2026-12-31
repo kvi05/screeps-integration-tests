@@ -35,6 +35,11 @@ The checkout and npm packages starting with 3.1.0 include the built UI in
 `src/tools/viewer/dist/`. Use `npx sit demo --viewer` to try it with a
 bundled bot. Only contributors editing the UI need the Vite client dependencies.
 
+Set [`engineInProcess`](./CONFIG.md#optimization-switches) for a single engine
+child per world in both live and Scenario Manager batch runs. Stopping or
+restarting a run releases that session's engine process. Startup and tick
+failures are reported through the scenario's existing failed status.
+
 ## Screens and panels
 
 | Panel                | What it does                                                                                                           |

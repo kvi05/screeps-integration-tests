@@ -8,6 +8,7 @@ const {
     trackRoomObjectReads,
     createCodeCacheProbe,
     createEngineRpcProbe,
+    summarizeProcessSnapshot,
 } = require('../scripts/benchmark/worker');
 
 test('the default baseline creates five fresh alternating pairs for both real workloads', () => {
@@ -289,6 +290,59 @@ test('engine profile keeps direct engine workers', () => {
     const { trials } = planSeries(parseOptions(['--profile', 'engine', '--quick']));
     expect(trials).toHaveLength(1);
     expect(trials[0].variant.mode).toBe('engine');
+});
+
+test('engine-in-process profile pairs only its flag with other optimizations off and fixed jobs', () => {
+    const options = parseOptions(['--profile', 'engine-in-process', '--runs', '2', '--jobs', '2', '--scenarios', '3'], {
+        SIT_OPT_ENGINE_IN_PROCESS: '1',
+        SIT_OPT_BATCH_EVENT_LOGS: '1',
+        SIT_OPT_ENGINE_RPC_V8: '1',
+    });
+    const { matrix, trials } = planSeries(options);
+    expect(matrix.map(({ workload }) => workload)).toEqual(['simple-1room', 'simple-25rooms']);
+    expect(trials).toHaveLength(8);
+    for (const group of matrix) {
+        expect(group.variants.map(({ id }) => id)).toEqual(['multi-process', 'in-process']);
+        expect(group.variants.map(({ optimizations }) => optimizations.engineInProcess)).toEqual([false, true]);
+        for (const [index, { optimizations }] of group.variants.entries()) {
+            expect(optimizations.engineInProcess).toBe(index === 1);
+            expect(
+                Object.entries(optimizations)
+                    .filter(([key]) => key !== 'engineInProcess')
+                    .every(([, value]) => value === false),
+            ).toBe(true);
+        }
+    }
+    expect(trials.slice(0, 4).map(({ pair, variant }) => [pair, variant.id])).toEqual([
+        [1, 'multi-process'],
+        [1, 'in-process'],
+        [2, 'in-process'],
+        [2, 'multi-process'],
+    ]);
+    expect(() => parseOptions(['--profile', 'engine-in-process', '--candidate', '.'])).toThrow(
+        'compares flags in one checkout',
+    );
+});
+
+test('engine process resource totals are unavailable when one known role PID cannot be sampled', () => {
+    expect(
+        summarizeProcessSnapshot(
+            [
+                ['storage', 11],
+                ['engine_runner', 22],
+            ],
+            [{ pid: 11, cpuMs: 5, rssBytes: 100 }],
+        ),
+    ).toEqual({
+        count: 2,
+        complete: false,
+        roles: [
+            { role: 'storage', pid: 11, cpuMs: 5, rssBytes: 100 },
+            { role: 'engine_runner', pid: 22, available: false },
+        ],
+        cpuMs: null,
+        rssBytes: null,
+    });
 });
 
 test('measures room object RPC count, response bytes and duration during a tick', async () => {

@@ -167,10 +167,15 @@ function bindWorld(
             runError = e;
         }
 
-        // Same guard as in doTick: an engine death must not hang the
-        // profile-export tick.
-        await engineWatch.race(exportProfiles(resolvedBots, world.writeMemory, server, report));
-        const result = await finalize();
+        let result;
+        try {
+            // Same guard as in doTick: an engine death must not hang the
+            // profile-export tick.
+            await engineWatch.race(exportProfiles(resolvedBots, world.writeMemory, server, report));
+            result = await finalize();
+        } catch (error) {
+            throw runError ?? error;
+        }
 
         if (runError) {
             throw runError;

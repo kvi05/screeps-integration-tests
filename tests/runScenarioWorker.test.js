@@ -251,13 +251,18 @@ test('headless and Viewer worlds inherit launch flags without forwarding scenari
         const path = require('node:path');
         const childProcess = require('node:child_process');
         const fork = childProcess.fork;
-        const roleByFile = { 'start.js': 'storage', 'runner.js': 'engine_runner', 'processor.js': 'engine_processor' };
+        const roleByFile = {
+            'start.js': 'storage',
+            'runner.js': 'engine_runner',
+            'processor.js': 'engine_processor',
+            'engineSessionWorker.js': 'engine_session'
+        };
         const roles = {};
         childProcess.fork = function (entry, args, options) {
             const role = roleByFile[path.basename(entry)];
             if (role) {
                 roles[role] = Object.fromEntries(
-                    Object.entries(options.env).filter(([key]) => key.startsWith('SIT_OPT_'))
+                    Object.entries(options.env).filter(([key]) => key.startsWith('SIT_OPT_ENGINE_'))
                 );
             }
             return fork.call(this, entry, args, options);
@@ -280,12 +285,15 @@ test('headless and Viewer worlds inherit launch flags without forwarding scenari
     try {
         const allEnabled = Object.fromEntries(Object.keys(LEGACY_OPTIMIZATIONS).map((key) => [key, true]));
         const viewer = { ...LEGACY_OPTIMIZATIONS, viewerSharedObjectRead: true, engineInProcess: true };
+        const split = { ...allEnabled, engineInProcess: false };
         const headlessRun = await runWorker(scenario, { optimizations: allEnabled });
         const viewerRun = await runWorker(scenario, { viewer: true, optimizations: viewer });
+        const separateRolesRun = await runWorker(scenario, { optimizations: split });
 
         for (const [run, requested] of [
             [headlessRun, allEnabled],
             [viewerRun, viewer],
+            [separateRolesRun, split],
         ]) {
             expect(run.error).toBeUndefined();
             expect(run.status).toBe('pass');
@@ -296,7 +304,11 @@ test('headless and Viewer worlds inherit launch flags without forwarding scenari
                     .filter(([key]) => key.startsWith('engine'))
                     .map(([key, name]) => [name, requested[key] ? '1' : '0']),
             );
-            expect(run.result.roles).toEqual({ storage: env, engine_runner: env, engine_processor: env });
+            expect(run.result.roles).toEqual(
+                requested.engineInProcess
+                    ? { engine_session: env }
+                    : { storage: env, engine_runner: env, engine_processor: env },
+            );
         }
         expect(headlessRun.result.pid).not.toBe(viewerRun.result.pid);
     } finally {

@@ -21,6 +21,8 @@ for a single run. See the [Viewer guide](../../../docs/VIEWER.md) for HMR.
   Exercise both with `tests/viewerMessages.test.js` and `tests/viewerMode.test.js`.
 - Pass resolved optimization requests to the HTTP server and to each worker.
   Keep the frame capture and SSE serialization switches independent.
+  For `engineInProcess`, verify stop and restart against the worker's dedicated
+  engine child and keep failure status tied to the active worker.
 - `viewerSharedObjectRead` defaults to `false`. When enabled, in `afterTick`
   read `rooms.objects.find({})` once after the user's `onTick`, then pass the
   same documents to frame collection and raw rewind capture. A failed shared

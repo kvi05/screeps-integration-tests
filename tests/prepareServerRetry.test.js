@@ -18,6 +18,8 @@ jest.mock('@cool-andre/screeps-server-mockup', () => ({
     ScreepsServer: jest.fn(),
 }));
 
+jest.mock('../src/lib/runtime/engineSession', () => ({ EngineSession: jest.fn() }));
+
 jest.mock('../src/lib/runtime/engineSnapshot', () => ({
     ensureEngineSnapshotCompat: jest.fn(async () => {}),
 }));
@@ -32,6 +34,8 @@ jest.mock('../src/lib/runtime/storageAdapter', () => ({
 }));
 
 const { ScreepsServer } = require('@cool-andre/screeps-server-mockup');
+const { EngineSession } = require('../src/lib/runtime/engineSession');
+const { createStorageAdapter } = require('../src/lib/runtime/storageAdapter');
 
 let consoleErrorSpy;
 
@@ -109,6 +113,26 @@ describe('prepareServer storage-startup retry', () => {
         expect(ScreepsServer).toHaveBeenCalledTimes(3);
         expect(consoleErrorSpy).toHaveBeenCalledTimes(2);
     });
+});
+
+test('combined mode binds an ephemeral port in one attempt and disposes a failed candidate', async () => {
+    const reset = jest.fn().mockRejectedValue(new Error('engine boot failed'));
+    const disconnectStorage = jest.fn();
+    EngineSession.mockImplementation(() => ({ world: { reset }, disconnectStorage, on: jest.fn() }));
+    createStorageAdapter.mockReturnValueOnce({ getProcesses: () => [] });
+
+    await expect(prepareServer({ rooms: ['W0N1'], optimizations: { engineInProcess: true } })).rejects.toThrow(
+        'engine boot failed',
+    );
+    expect(EngineSession).toHaveBeenCalledTimes(1);
+    expect(EngineSession).toHaveBeenCalledWith(
+        expect.objectContaining({
+            port: 0,
+            sitEngineEnvironment: expect.objectContaining({ SIT_OPT_ENGINE_IN_PROCESS: '1' }),
+        }),
+    );
+    expect(ScreepsServer).not.toHaveBeenCalled();
+    expect(disconnectStorage).toHaveBeenCalledTimes(1);
 });
 
 test('direct runtime passes independent settings to mockup without changing the parent environment', async () => {

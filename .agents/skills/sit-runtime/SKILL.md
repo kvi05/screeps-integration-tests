@@ -55,9 +55,10 @@ startup phase before changing retry, timeout or teardown behavior.
   Check `orchestration/initializeWorld.js` for rollback after `prepareServer`.
   Keep another world's processes and files intact.
 
-- Pass the five engine switches to each mockup instance as
+- Pass the five engine switches to each server instance as
   `sitEngineEnvironment`. The versioned mockup patch merges them into each
-  child's environment in `startProcess`, including restarts. Read the instance
+  child's environment in `startProcess`, including restarts. The dedicated
+  engine session forwards the same settings to its child. Read the instance
   options in main-role patches and preserve the parent environment.
 - For `engineRpcV8`, negotiate over JSON before using the configured frame
   codec. Bind the main client to the instance port and settings. Carry the
@@ -65,6 +66,13 @@ startup phase before changing retry, timeout or teardown behavior.
   on close, and renegotiate with the same settings on reconnect. Disposal must
   close the owned main connection and cancel its retry timer. The runner must
   retry its queue loop after a failed fetch or acknowledgement during reconnect.
+- For `engineInProcess`, keep the worker-side storage client separate for
+  every world. Load storage, mods and all engine roles once in the dedicated
+  child. Reuse the mockup main tick with direct runner and processor stages.
+  Keep JSON-compatible copies at the Loki boundary and preserve code-cache
+  invalidation and the independently selected worker-side RPC codec. The
+  child owns its listener and native state until exit. Startup and tick
+  command failures must reach the scenario, and disposal joins the child.
 
 ## Verify by failure mode
 
@@ -84,3 +92,8 @@ compare full tick time only for paired runs with matching state.
 For RPC codec changes, run `tests/engineRpcV8.test.js`, the `runtime-rpc-storage`
 scenario in both modes and the `engine-rpc` benchmark profile. Check `runtime-isolation`
 and `snapshot-flow` with V8 enabled as well.
+For the combined engine process, run `tests/engineSession.test.js`,
+`runtime-in-process`, `snapshot-flow`, `runtime-isolation`, `world-lifecycle`
+and `world-control-flow` with the switch enabled. Verify Viewer stop and
+restart with a live worker, then use the `engine-in-process` benchmark
+profile for paired ticks and suite throughput.

@@ -101,6 +101,16 @@ forwarded environment. Keep the four-byte frame length and JSON value
 semantics in both modes. Surface mismatches with the role, reuse the settings
 on reconnect, and cancel the main client's reconnect when disposing its server.
 
+With `engineInProcess`, one dedicated child per world owns the main stage,
+runner, processor, storage, mods and native state. The scenario worker uses a
+per-world loopback storage client and IPC commands. Direct storage calls copy
+arguments, results and pub/sub messages with JSON value semantics. Keep the
+mockup's main tick ordering and per-room error handling. Clear activity from
+the bundled seed before constructing this world's rooms. Scope switches to
+the engine child and keep the worker's RPC codec independently selectable.
+Rollback startup and terminate failed or cancelled sessions. Preserve the
+original tick error if report finalization also fails.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

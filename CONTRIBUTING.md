@@ -167,21 +167,22 @@ Use the baseline on an otherwise idle machine. Allow up to tens of minutes for
 the default series. The [recorded baseline](./docs/benchmarks/ticks-baseline.json)
 contains the machine, revisions, settings and individual measurements.
 
-| Profile             | Scope                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `baseline`          | Paired direct engine and headless SIT steps for 1 and 25 active rooms                                                                            |
-| `cold`              | World setup, the first SIT tick and disposal in each fresh worker                                                                                |
-| `engine`            | Direct `server.tick()` using the same initialized world and engine crash guard                                                                   |
-| `headless`          | Full SIT steps with room and bot sampling disabled                                                                                               |
-| `event-logs`        | Paired headless steps with per-room vs. batch event log RPCs in the same checkout                                                                |
-| `room-observations` | Paired headless steps with legacy vs. shared room object observations. Runs both room counts with sampling off, every tick and every third tick. |
-| `metrics`           | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.                                                    |
-| `viewer`            | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling.                                              |
-| `viewer-objects`    | Paired Viewer runs with shared `rooms.objects` reads disabled/enabled, one loopback SSE client, and matched 100-object workloads in 1/25 rooms.  |
-| `viewer-sse`        | Paired Viewer runs with shared SSE frame serialization disabled/enabled. Uses 1/25 rooms with zero, one and three loopback clients.              |
-| `code-cache`        | Paired headless runs with active code caching off/on and JSON RPC. Uses a small module, a 1.5 MiB module and a four-bot world.                   |
-| `engine-rpc`        | Paired JSON and V8 storage RPC runs in separate processes, with the code cache off. Uses one small bot and a 25-room world with a large bundle.  |
-| `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                          |
+| Profile             | Scope                                                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseline`          | Paired direct engine and headless SIT steps for 1 and 25 active rooms                                                                              |
+| `cold`              | World setup, the first SIT tick and disposal in each fresh worker                                                                                  |
+| `engine`            | Direct `server.tick()` using the same initialized world and engine crash guard                                                                     |
+| `headless`          | Full SIT steps with room and bot sampling disabled                                                                                                 |
+| `event-logs`        | Paired headless steps with per-room vs. batch event log RPCs in the same checkout                                                                  |
+| `room-observations` | Paired headless steps with legacy vs. shared room object observations. Runs both room counts with sampling off, every tick and every third tick.   |
+| `metrics`           | Full SIT steps with room and bot sampling enabled. Set the interval with `--metrics-every N`.                                                      |
+| `viewer`            | Unthrottled live Viewer with a loopback SSE client. Includes server-side frame and Memory handling.                                                |
+| `viewer-objects`    | Paired Viewer runs with shared `rooms.objects` reads disabled/enabled, one loopback SSE client, and matched 100-object workloads in 1/25 rooms.    |
+| `viewer-sse`        | Paired Viewer runs with shared SSE frame serialization disabled/enabled. Uses 1/25 rooms with zero, one and three loopback clients.                |
+| `code-cache`        | Paired headless runs with active code caching off/on and JSON RPC. Uses a small module, a 1.5 MiB module and a four-bot world.                     |
+| `engine-rpc`        | Paired JSON and V8 storage RPC runs in separate processes, with the code cache off. Uses one small bot and a 25-room world with a large bundle.    |
+| `engine-in-process` | Paired engine process layouts on 1 and 25 rooms, with all other optimizations off. Supports fixed `--jobs` and `--scenarios` for suite throughput. |
+| `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                            |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
 `Game.time`. Choose `synthetic-1room` or `synthetic-25rooms` to exercise a
@@ -197,6 +198,7 @@ node scripts/benchmark-ticks.js --profile viewer-objects --runs 3 --warmup 6 --t
 node scripts/benchmark-ticks.js --profile viewer-sse --runs 3 --warmup 4 --ticks 25 --output ticks-viewer-sse.json
 node scripts/benchmark-ticks.js --profile code-cache --runs 5 --warmup 10 --ticks 50 --output ticks-code-cache.json
 node scripts/benchmark-ticks.js --profile engine-rpc --runs 5 --warmup 10 --ticks 50 --output ticks-engine-rpc.json
+node scripts/benchmark-ticks.js --profile engine-in-process --runs 3 --warmup 10 --ticks 30 --jobs 2 --scenarios 2 --output ticks-engine-in-process.json
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
 
@@ -217,6 +219,16 @@ race. The probe verifies the effective codec and reports warm tick time,
 bytes per tick in each direction including frame headers, and CPU time per role. Validate matching
 game-state fingerprints before interpreting the measurements. In an engine
 mode that calls storage directly, those calls contribute no socket frames.
+
+The `engine-in-process` profile records startup and both raw engine and full
+tick latency in fresh scenario workers. It checks the observed process layout
+and verifies matching game-state fingerprints. CPU time and summed resident
+memory cover the engine children identified by the runtime. CPU is the
+difference between samples before the first tick and after the last tick.
+Reported RSS is the higher of the two summed samples. Process probes run
+outside timed ticks. Suite throughput includes process sampling, validation
+and worker startup and cleanup. Use `--jobs 1 --scenarios 1` for isolated
+latency runs and fixed values across both variants for a concurrent suite.
 
 The `room-observations` profile keeps `batchEventLogs` at the resolved
 `SIT_OPT_BATCH_EVENT_LOGS` setting for every variant. It pairs the

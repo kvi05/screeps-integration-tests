@@ -120,9 +120,9 @@ explicit world options taking precedence. Direct library callers can supply
 partial options. See [CONFIG.md](./CONFIG.md#optimization-switches) for names
 and precedence.
 
-The runtime adapter supplies the five engine settings to each mockup
-instance as `sitEngineEnvironment`. The shipped launcher patch passes those
-settings to storage, runner and processor before their modules load. Each CLI worker receives the resolved
+The runtime adapter supplies the five engine settings to each server instance
+as `sitEngineEnvironment`. The selected launcher passes them to its engine
+children before their modules load. Each CLI worker receives the resolved
 settings in its environment and its first IPC message. The runtime adapter
 receives the world's resolved options explicitly. The
 [engine installation](../src/lib/runtime/engineInstallation.js)
@@ -145,6 +145,22 @@ after a failed fetch or acknowledgement. Runtime disposal cancels reconnects
 for that server.
 Codec errors from the child roles reach the engine watch so the next guarded
 operation rejects with the role and codec diagnostic.
+
+When `engineInProcess` is enabled, the server facade owns one child and one
+loopback storage client per world. Startup, ticks and accessible-room updates
+use IPC. The child initializes storage and loads mods once, then starts the
+main, runner and processor roles. Runner and processor stages call the same
+vendor routines directly in user and room order. The mockup tick still owns
+the barriers, both commits, the global stage, game time and notifications.
+Direct storage calls copy arguments, results and pub/sub messages using the
+JSON value rules. The worker's storage socket still negotiates JSON or V8.
+
+The child owns the native PathFinder, isolates, storage subscriptions and
+timers until exit. Startup rollback closes the worker's connection, joins
+the child and removes its cache. A failed stage command or child exit rejects
+pending work. If finalization also fails, `world.run()` reports the original
+tick error. The upstream processor still logs and skips room simulation
+errors handled within its per-room processing function.
 
 ### Tool and storage interfaces
 
@@ -357,9 +373,9 @@ Scenarios run in separate child processes (`child_process.fork` from
 ### Parallel execution
 
 `bin/screeps-integration-tests.js` runs scenarios with a concurrency
-limit (`--jobs <N>`, default `min(4, os.cpus().length)`). Each
-scenario gets its own free storage port via `getFreePort()`,
-so parallel runs don't conflict.
+limit (`--jobs <N>`, default `min(4, os.cpus().length)`). Each world gets
+its own storage port. The default mockup probes a free port, while the
+dedicated engine child binds an ephemeral port directly.
 
 ### Ways to transfer data
 

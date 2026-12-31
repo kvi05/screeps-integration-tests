@@ -19,7 +19,7 @@ const { getRoomRcl, getControllerLevel } = require('./worldHelpers');
 /**
  * Advances the server by one tick and increments the tick counter.
  *
- * @param {import('@cool-andre/screeps-server-mockup').ScreepsServer} server
+ * @param {import('../types').ScreepsServer} server
  * @param {WorldReport} report
  * @param {import('../types').TickTimings} [timings]
  */

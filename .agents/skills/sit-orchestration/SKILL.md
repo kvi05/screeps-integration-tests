@@ -39,6 +39,7 @@ and distinguish caller options, per-world state and worker-wide state.
 4. `run()` honors an existing stop reason, applies delay between ticks, exports
    profiles and finalizes on exit. `tick(n)` checks `until.maxTicks` on entry
    and shares the single-tick path. Preserve these differences when extracting code.
+   Surface the original tick error if profile export or finalization also fails.
 5. Dispose evaluation helpers and the runtime. Freeze each tracked report in
    `finally`. Keep metrics, errors and final Memory per world. Only aggregate
    counters through [worldReports.js](../../../src/lib/orchestration/worldReports.js).

@@ -15,6 +15,8 @@ const {
     comparePairedRuns,
     comparePairedLatencies,
     comparePairedSuites,
+    summarizeDistribution,
+    comparePairedProcessMetrics,
 } = require('./stats');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -124,6 +126,20 @@ function planSeries(options) {
                     })),
                 };
             }
+            if (profile === 'engine-in-process') {
+                const base = { ...LEGACY_OPTIMIZATIONS };
+                return {
+                    key: `${profile}/${workload}`,
+                    workload,
+                    metrics: { rooms: false, bots: false, every: 0 },
+                    variants: [false, true].map((engineInProcess) => ({
+                        id: engineInProcess ? 'in-process' : 'multi-process',
+                        mode: 'headless',
+                        frameworkRoot: ROOT,
+                        optimizations: { ...base, engineInProcess },
+                    })),
+                };
+            }
             const every = setting;
             const key = `${profile}/${workload}${profile === 'room-observations' ? `/metrics-${every || 'off'}` : ''}`;
             const mode = ['engine', 'viewer'].includes(profile) ? profile : 'headless';
@@ -221,6 +237,7 @@ async function runOne(trial, scenario, options, tempRoot, signal) {
         measureRoomObservations: ['room-observations', 'viewer-objects'].includes(options.profile),
         measureCodeCache: options.profile === 'code-cache',
         measureEngineRpc: options.profile === 'engine-rpc',
+        measureEngineInProcess: options.profile === 'engine-in-process',
     };
     let runDir;
     let viewer;
@@ -351,10 +368,51 @@ function summarizeSeries(matrix, runs, suites) {
         .filter(({ variants }) => variants.length === 2)
         .map(({ key, variants }) => {
             const pair = { profile: key, baselineVariant: variants[0].id, candidateVariant: variants[1].id };
-            if (suites.length) return comparePairedSuites(suites, pair);
-            return { ...comparePairedRuns(runs, pair), latency: comparePairedLatencies(runs, pair).metrics };
+            if (suites.length)
+                return {
+                    ...comparePairedSuites(suites, pair),
+                    latency: comparePairedLatencies(runs, pair).metrics,
+                    ...(runs.some((run) => run.engineProcess) && {
+                        engineProcess: comparePairedProcessMetrics(runs, pair),
+                    }),
+                };
+            return {
+                ...comparePairedRuns(runs, pair),
+                latency: comparePairedLatencies(runs, pair).metrics,
+                ...(runs.some((run) => run.engineProcess) && {
+                    engineProcess: comparePairedProcessMetrics(runs, pair),
+                }),
+            };
         });
-    return { summaries: summarizeRuns(runs), phaseSummaries: summarizeRunPhases(runs), comparisons };
+    const processSummaries = runs.some((run) => run.engineProcess)
+        ? Array.from(
+              runs
+                  .reduce((groups, run) => {
+                      if (!run.engineProcess) return groups;
+                      const key = JSON.stringify([run.profile, run.variant]);
+                      if (!groups.has(key))
+                          groups.set(key, { profile: run.profile, variant: run.variant, samples: [] });
+                      groups.get(key).samples.push(run.engineProcess);
+                      return groups;
+                  }, new Map())
+                  .values(),
+              (group) => ({
+                  profile: group.profile,
+                  variant: group.variant,
+                  processCount: summarizeDistribution(group.samples.map(({ processCount }) => processCount)),
+                  cpuMs: summarizeDistribution(group.samples.map(({ cpuMs }) => cpuMs).filter(Number.isFinite)),
+                  rssBytes: summarizeDistribution(
+                      group.samples.map(({ rssBytes }) => rssBytes).filter(Number.isFinite),
+                  ),
+              }),
+          )
+        : undefined;
+    return {
+        summaries: summarizeRuns(runs),
+        phaseSummaries: summarizeRunPhases(runs),
+        comparisons,
+        ...(processSummaries && { processSummaries }),
+    };
 }
 
 async function runSeries(options, signal, log) {
@@ -402,7 +460,7 @@ async function runSeries(options, signal, log) {
                 }),
             );
             runs.push(...completed.sort((a, b) => a.scenario - b.scenario));
-            if (options.profile === 'suite') {
+            if (['suite', 'engine-in-process'].includes(options.profile)) {
                 batches.push({
                     profile: group.key,
                     variant: variant.id,

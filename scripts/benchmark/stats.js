@@ -148,16 +148,23 @@ function matchedPairs(records, { profile, baselineVariant, candidateVariant }, i
             record.pair === undefined
         )
             continue;
-        const key = String(record.pair);
+        const key = JSON.stringify([record.pair, record.scenario ?? null]);
         if (!pairs.has(key)) pairs.set(key, { baseline: [], candidate: [] });
         pairs.get(key)[record.variant === baselineVariant ? 'baseline' : 'candidate'].push(record);
     }
     const matched = [];
-    for (const [pairId, pair] of pairs) {
+    for (const pair of pairs.values()) {
         if (pair.baseline.length !== 1 || pair.candidate.length !== 1) continue;
         const baseline = pair.baseline[0];
         const candidate = pair.candidate[0];
-        if (isValid(baseline) && isValid(candidate)) matched.push({ pair: pairId, baseline, candidate });
+        if (isValid(baseline) && isValid(candidate)) {
+            const scenario = baseline.scenario ?? candidate.scenario;
+            matched.push({
+                pair: scenario === undefined ? String(baseline.pair) : `${baseline.pair}/scenario-${scenario}`,
+                baseline,
+                candidate,
+            });
+        }
     }
     return matched;
 }
@@ -194,6 +201,8 @@ function comparePairedLatencies(runs, options = {}) {
         measuredP50Ms: summarizeEffects(pairs, phaseValue('measured', 'p50Ms')),
         measuredP95Ms: summarizeEffects(pairs, phaseValue('measured', 'p95Ms')),
         firstTickMs: summarizeEffects(pairs, (run) => run.phases?.first?.totalMs),
+        firstEngineTickMs: summarizeEffects(pairs, (run) => run.phases?.first?.detail?.serverMs?.totalMs),
+        measuredEngineTickP50Ms: summarizeEffects(pairs, (run) => run.phases?.measured?.detail?.serverMs?.p50Ms),
         setupMs: summarizeEffects(pairs, (run) => run.phases?.setupMs),
     };
     if (pairs.some(({ baseline, candidate }) => baseline.viewer || candidate.viewer)) {
@@ -218,6 +227,43 @@ function comparePairedSuites(suites, options = {}) {
         (suite) => suite.complete === true && Number.isInteger(suite.completedTicks) && suite.completedTicks > 0,
     );
     return summarizeThroughputEffects(pairs, (suite) => suite.endToEndTps, options);
+}
+
+/** Compare per-world role process count, CPU and peak observation RSS for matched scenarios. */
+function comparePairedProcessMetrics(runs, options = {}) {
+    const records = runs.filter((run) => run?.profile === options.profile && run.status === 'ok' && run.engineProcess);
+    const pairs = new Map();
+    for (const run of records) {
+        if (run.variant !== options.baselineVariant && run.variant !== options.candidateVariant) continue;
+        const key = JSON.stringify([run.pair, run.scenario]);
+        const entry = pairs.get(key) || { pair: run.pair };
+        entry[run.variant] = run.engineProcess;
+        pairs.set(key, entry);
+    }
+    const metrics = {};
+    for (const field of ['processCount', 'cpuMs', 'rssBytes']) {
+        const values = [...pairs.values()].filter(
+            (pair) => pair[options.baselineVariant] && pair[options.candidateVariant],
+        );
+        const effects = values
+            .map((pair) => ({
+                pair: pair.pair,
+                baseline: pair[options.baselineVariant][field],
+                candidate: pair[options.candidateVariant][field],
+            }))
+            .filter(({ baseline, candidate }) => Number.isFinite(baseline) && Number.isFinite(candidate));
+        metrics[field] = {
+            usedPairCount: effects.length,
+            pairs: effects.map(({ pair, baseline, candidate }) => ({
+                pair,
+                baseline,
+                candidate,
+                absolute: candidate - baseline,
+            })),
+            absolute: summarizeDistribution(effects.map(({ baseline, candidate }) => candidate - baseline)),
+        };
+    }
+    return metrics;
 }
 
 function summarizeThroughputEffects(pairs, getThroughput, options) {
@@ -248,4 +294,6 @@ module.exports = {
     summarizeRunPhases,
     comparePairedLatencies,
     comparePairedSuites,
+    summarizeDistribution,
+    comparePairedProcessMetrics,
 };

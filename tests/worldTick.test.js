@@ -81,6 +81,17 @@ async function setup(options = {}, order = [], onTickTimings) {
     return { world, adapter, server, engineWatch };
 }
 
+test('run retains the tick failure when finalization cannot read storage', async () => {
+    const { world, adapter, server } = await setup();
+    const tickError = new Error('engine failed inside the tick');
+    server.tick.mockRejectedValueOnce(tickError);
+    adapter.db['rooms.objects'].findOne = async () => {
+        throw new Error('session storage is closed');
+    };
+
+    await expect(world.run()).rejects.toBe(tickError);
+});
+
 test('one step from a saved tick preserves owners, hook arguments and observation order', async () => {
     const order = [];
     const beforeTick = jest.fn(({ tickNum, report }) => {

@@ -30,7 +30,8 @@
             "dist/src/main.js": "74ad1e5c44159bfd416241f05b87e2fcc013c3d3112c09eccdbf754c33ee456e",
             "dist/src/screepsServer.js": "838ec9cb819f9999cd2e9a8df59632262080357adc2011844ddbf6a38e0ad588",
             "dist/src/world.js": "f0ad6365cdd39f87daf04a85082e10b37a3c9811f975fbbb485417b11263b9cf",
-            "assets/mods.json": "f2e6fcd4b692b66b1658a202c0f62a143f20919471d02863813298f2db7debe2"
+            "assets/mods.json": "f2e6fcd4b692b66b1658a202c0f62a143f20919471d02863813298f2db7debe2",
+            "assets/db.json": "60382bfa001e31c315d3524b22a90fe349abdb5a95dae98f592ae29b90215ddf"
         },
         "@screeps/common": {
             "index.js": "4cb066065d9a8eb1f5ec9e9c92760efe7dc0ddfbaf25008d5facb8f1000b3305",
@@ -56,7 +57,9 @@
         "@screeps/storage": {
             "bin/start.js": "7137e17d2a2bf392a9ba4fa72f4be520e757c642e3e4c51b00603c2bc248f230",
             "lib/index.js": "64ccc6882fa254bc755f140e388ffa732be1169ef27df127432254ab5edc592f",
-            "lib/db.js": "72d1498449d29bedb878d4d619754a1956853c434e5cdb1854fb481d2cabea6c"
+            "lib/db.js": "72d1498449d29bedb878d4d619754a1956853c434e5cdb1854fb481d2cabea6c",
+            "lib/pubsub.js": "ceeea26570ae1a70ba3b310bbb9fbf55fd5810209d97e18db473761980e436ad",
+            "lib/queue.js": "6fd41997578d7a14ca594442f1a4df66fe0d350426d11abdbbe3f6f2522ae8af"
         },
         "screeps": {
             "postinstall.js": "c95104cc04b2d3599733f4735851d51bbde219c70787a5793201e38605fc61df"
@@ -94,8 +97,8 @@
         },
         "@screeps/common": {
             "lib/rpc.js": {
-                "sha256": "412bd660caa55449321acf9b7ba4bfbd26d95dcead6cfd4e6f8ae6cdd7556376",
-                "origin": "SIT T-0013 and T-0014, against https://github.com/screeps/common (@screeps/common 2.16.1).",
+                "sha256": "43e83bacd157d076a7dfaf0a8f5da0d1600ac4477ba9b4e8f438b4357a97184f",
+                "origin": "SIT T-0013 and T-0014, against https://github.com/screeps/common (@screeps/common 2.16.1). Extended by SIT T-0015.",
                 "license": "ISC",
                 "edits": [
                     {
@@ -113,12 +116,16 @@
                     {
                         "from": "class RpcClient {\n    constructor(socket) {\n        this.socket = socket;\n        this.socket.pipe(new JSONFrameStream(this._processFrame.bind(this)));\n        this.requestId = 0;\n        this.defers = new Map();\n        this.pubsub = new EventEmitter();\n    }\n    _processFrame(obj) {\n        if(obj.pubsub) {\n            this.pubsub.emit(obj.pubsub.channel, obj.pubsub.channel, obj.pubsub.data);\n            this.pubsub.emit('*', obj.pubsub.channel, obj.pubsub.data);\n            return;\n        }\n        if(!this.defers.has(obj.id)) {\n            console.error('invalid request id',obj.id);\n            return;\n        }\n        if(obj.error) {\n            this.defers.get(obj.id).reject(obj.error);\n        }\n        else {\n            this.defers.get(obj.id).resolve(obj.result);\n        }\n        this.defers.delete(obj.id);\n    }\n    request(method, ...args) {\n        this.requestId++;\n        let request = {\n            id: this.requestId,\n            method,\n            args\n        };\n        this.socket.write(JSONFrameStream.makeFrame(request));\n        let defer = q.defer();\n        this.defers.set(this.requestId, defer);\n        return defer.promise;\n    }\n    subscribe(channelToSubscribe, callback) {\n        let request = {\n            method: 'subscribe',\n            channel: channelToSubscribe\n        };\n        this.socket.write(JSONFrameStream.makeFrame(request));\n        this.pubsub.addListener(channelToSubscribe, (channel, ...args) => {\n            callback.apply({channel}, args);\n        });\n    }\n}\n\nexports.JSONFrameStream = JSONFrameStream;\nexports.RpcServer = RpcServer;\nexports.RpcClient = RpcClient;",
                         "to": "class RpcClient {\n    constructor(socket, role = 'client') {\n        this.socket = socket;\n        this.role = role;\n        this.stream = receiveFrames(socket, role, this._processFrame.bind(this));\n        this.requestId = 0;\n        this.defers = new Map();\n        this.pubsub = new EventEmitter();\n        this.socket.on('error', (error) => this.failure = error);\n        this.socket.once('close', () => {\n            const error = this.failure || new Error('[' + role + '] Storage RPC connection closed');\n            for (const defer of this.defers.values()) defer.reject(error);\n            this.defers.clear();\n            this.pubsub.removeAllListeners();\n        });\n    }\n\n    negotiate(codec) {\n        const timer = setTimeout(() => {\n            this.socket.destroy(codecError(this.role, 'codec handshake timed out (client=' + codec + ')'));\n        }, 5000);\n        return this.request(HELLO, codec, this.role).then(storageCodec => {\n            if (storageCodec !== codec) throw codecError(this.role, 'invalid codec handshake');\n            this.stream.codec = codec;\n        }, error => {\n            if (typeof error === 'string') throw Object.assign(new Error(error), {code: MISMATCH});\n            throw error;\n        }).finally(() => clearTimeout(timer));\n    }\n\n    _processFrame(obj) {\n        if(obj.pubsub) {\n            this.pubsub.emit(obj.pubsub.channel, obj.pubsub.channel, obj.pubsub.data);\n            this.pubsub.emit('*', obj.pubsub.channel, obj.pubsub.data);\n            return;\n        }\n        if(!this.defers.has(obj.id)) {\n            console.error('invalid request id',obj.id);\n            return;\n        }\n        if(obj.error) {\n            this.defers.get(obj.id).reject(obj.error);\n        }\n        else {\n            this.defers.get(obj.id).resolve(obj.result);\n        }\n        this.defers.delete(obj.id);\n    }\n\n    request(method, ...args) {\n        if (this.socket.destroyed || this.socket.writableEnded) {\n            return q.reject(this.failure || new Error('[' + this.role + '] Storage RPC connection closed'));\n        }\n        const id = ++this.requestId;\n        const frame = JSONFrameStream.makeFrame({id, method, args}, this.stream.codec);\n        const defer = q.defer();\n        this.defers.set(id, defer);\n        this.socket.write(frame);\n        return defer.promise;\n    }\n\n    subscribe(channelToSubscribe, callback) {\n        let request = {\n            method: 'subscribe',\n            channel: channelToSubscribe\n        };\n        this.socket.write(JSONFrameStream.makeFrame(request, this.stream.codec));\n        const listener = (channel, ...args) => callback.apply({channel}, args);\n        this.pubsub.addListener(channelToSubscribe, listener);\n        return () => this.pubsub.removeListener(channelToSubscribe, listener);\n    }\n}\n\nexports.JSONFrameStream = JSONFrameStream;\nexports.RpcServer = RpcServer;\nexports.RpcClient = RpcClient;\nexports.codecName = codecName;\nexports.MISMATCH = MISMATCH;\n"
+                    },
+                    {
+                        "from": "exports.JSONFrameStream = JSONFrameStream;",
+                        "to": "exports.copyJsonValue = (value) => jsonValue(value, '', new Set());\nexports.JSONFrameStream = JSONFrameStream;"
                     }
                 ]
             },
             "lib/storage.js": {
-                "sha256": "821b143c961de8f3123da6b2c7ed08e80b32d5069a49c410a4fb4e67a6fff437",
-                "origin": "SIT T-0013 and T-0014, against https://github.com/screeps/common (@screeps/common 2.16.1).",
+                "sha256": "989e417ab75dc7e89dc0ecaa1ff292bd1e5bb544bcdc874b68a8c5df9ceb94c7",
+                "origin": "SIT T-0013 and T-0014, against https://github.com/screeps/common (@screeps/common 2.16.1). Extended by SIT T-0015.",
                 "license": "ISC",
                 "edits": [
                     {
@@ -144,6 +151,45 @@
                     {
                         "from": "    exports._connected = true;\n\n    defer.resolve();\n\n    socket.on('error', err => {\n        console.error('Storage connection lost', err);\n        resetDefer.resolve('reset');\n        exports._connected = false;\n        setTimeout(exports._connect, 1000);\n    });\n    socket.on('end', () => {\n        console.error('Storage connection lost');\n        resetDefer.resolve('reset');\n        exports._connected = false;\n        setTimeout(exports._connect, 1000)\n    });\n\n    return defer.promise;\n};\n",
                         "to": "}\n"
+                    },
+                    {
+                        "from": "const { RpcClient, codecName, MISMATCH }",
+                        "to": "const { RpcClient, codecName, MISMATCH, copyJsonValue }"
+                    },
+                    {
+                        "from": "let activeConnection;\n\nexports._disconnect",
+                        "to": "// Each SIT session client owns its transport and reconnect state.\nexports.sitCreateClient = () => {\n    const client = {\n        db: {},\n        queue: {},\n        env: {keys: {...exports.env.keys}},\n        pubsub: {keys: {...exports.pubsub.keys}},\n    };\n    installConnection(client);\n    return client;\n};\n\ninstallConnection(exports);\n\nfunction installConnection(exports) {\nlet activeConnection;\n\nexports.sitBindLocal = function(methods, pubsub) {\n    const lifetime = new (require('events').EventEmitter)();\n    lifetime.destroyed = false;\n    const client = {\n        request(method, ...args) {\n            if (lifetime.destroyed) return q.reject(new Error('Local storage connection closed'));\n            return q.Promise((resolve, reject) => {\n                methods[method](...copyJsonValue(args), (error, value) => {\n                    if (error) return reject(error);\n                    try {\n                        resolve(copyJsonValue(value));\n                    } catch (error) {\n                        reject(error);\n                    }\n                });\n            });\n        },\n        subscribe(channel, callback) {\n            return pubsub.methods.subscribe(channel, (event) => {\n                const {channel, data} = copyJsonValue(event);\n                callback.call({channel}, data);\n            });\n        },\n    };\n    bindConnection({subscriptions: []}, lifetime, client);\n    return () => {\n        lifetime.destroyed = true;\n        lifetime.emit('close');\n        pubsub.close();\n    };\n};\n\nexports._disconnect"
+                    },
+                    {
+                        "from": "    });\n\n}\n",
+                        "to": "    });\n\n}\n}\n"
+                    }
+                ]
+            },
+            "lib/config-manager.js": {
+                "sha256": "4a724505990f1e981af221f731717c37beedbe8aafcf9f76dc5b6a89ece5498b",
+                "origin": "SIT T-0015, against https://github.com/screeps/common (@screeps/common 2.16.1).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "exports.load = function() {",
+                        "to": "exports.load = function({strict = false} = {}) {"
+                    },
+                    {
+                        "from": "    catch(e) {\n        console.log",
+                        "to": "    catch(e) {\n        if (strict) throw e;\n        console.log"
+                    },
+                    {
+                        "from": "                if(!_.isFunction(mod)) {\n                    console.error",
+                        "to": "                if(!_.isFunction(mod)) {\n                    if (strict) throw new TypeError(file + \" does not export a mod function\");\n                    console.error"
+                    },
+                    {
+                        "from": "            catch(e) {\n                console.error",
+                        "to": "            catch(e) {\n                if (strict) throw new Error(\"Error loading mod \" + file + \": \" + e.message, {cause: e});\n                console.error"
+                    },
+                    {
+                        "from": "    catch(e) {\n        console.error(`Cannot open",
+                        "to": "    catch(e) {\n        if (strict) throw e;\n        console.error(`Cannot open"
                     }
                 ]
             }
@@ -169,8 +215,8 @@
                 ]
             },
             "lib/index.js": {
-                "sha256": "84cf35a17efa5574ea3d45a135dc66770cd09a0e417755340708e0f68c07d097",
-                "origin": "SIT T-0014, against https://github.com/screeps/driver (@screeps/driver 5.3.0).",
+                "sha256": "e1be737f95a63d874f745d0f9585232c411596a7fe738d24b27e43401e87196c",
+                "origin": "SIT T-0014, against https://github.com/screeps/driver (@screeps/driver 5.3.0). Extended by SIT T-0015.",
                 "license": "ISC",
                 "edits": [
                     {
@@ -180,6 +226,22 @@
                     {
                         "from": "return common.storage._connect()",
                         "to": "return common.storage._connect({...storageOptions, role: processType})"
+                    },
+                    {
+                        "from": "    return common.storage._connect({...storageOptions, role: processType})\n    .then(() => {",
+                        "to": "    return common.storage._connect({...storageOptions, role: processType})\n    .then(() => initializeRole(processType));\n};\n\nexports.sitInitRoles = async function(roles) {\n    for (const role of roles) await initializeRole(role, true);\n};\n\nfunction initializeRole(processType, waitForSetup = false) {\n    return q.fcall(() => {"
+                    },
+                    {
+                        "from": "            getAllTerrainData()\n                .then(rooms => pathFinderFactory.init(require('../native/build/Release/native'), rooms));",
+                        "to": "            const terrainReady = getAllTerrainData()\n                .then(rooms => pathFinderFactory.init(require('../native/build/Release/native'), rooms));\n            if (waitForSetup) return terrainReady;"
+                    },
+                    {
+                        "from": "            env.get(env.keys.MAIN_LOOP_MIN_DURATION)\n                .then(setTickRate);\n\n            pubsub.subscribe('setTickRate', setTickRate);",
+                        "to": "            const tickRateReady = env.get(env.keys.MAIN_LOOP_MIN_DURATION).then(setTickRate);\n            pubsub.subscribe('setTickRate', setTickRate);\n            if (waitForSetup) return tickRateReady;"
+                    },
+                    {
+                        "from": "        return true;\n    });\n};\n\nexports.getAllUsers",
+                        "to": "        return true;\n    });\n}\n\nexports.getAllUsers"
                     }
                 ]
             }
@@ -219,13 +281,32 @@
         },
         "@screeps/engine": {
             "dist/runner.js": {
-                "sha256": "26339a698915ae59ad9d995c171a11113c1528f2c10d445e3ff68328a3bbbeda",
-                "origin": "SIT T-0014, against https://github.com/screeps/engine (@screeps/engine 4.3.4).",
+                "sha256": "cf0bb0307206d5c7734e4e655df02d098616badfb18793fa0448a6273b8d5cfa",
+                "origin": "SIT T-0014, against https://github.com/screeps/engine (@screeps/engine 4.3.4). Extended by SIT T-0015.",
                 "license": "ISC",
                 "edits": [
                     {
                         "from": "        var userId, fetchedUserId;\n\n        driver.config.emit('runnerLoopStage', 'start');\n\n        return usersQueue.fetch().then(_userId => {\n            userId = fetchedUserId = _userId;\n            return runUser(userId);\n        }).catch(error => console.error('Error in runner loop:', _.isObject(error) && error.stack || error)).then(() => usersQueue.markDone(fetchedUserId)).finally(() => driver.config.emit('runnerLoopStage', 'finish', userId));",
                         "to": "        let userId;\n        const logError = error => console.error('Error in runner loop:', _.isObject(error) && error.stack || error);\n\n        driver.config.emit('runnerLoopStage', 'start');\n\n        return usersQueue.fetch().then(id => {\n            userId = id;\n            return q.fcall(runUser, userId).catch(logError).then(() => usersQueue.markDone(userId));\n        }).catch(error => {\n            logError(error);\n            // Neither fetch nor markDone can succeed while storage reconnects.\n            return new Promise(resolve => setTimeout(resolve, 100));\n        }).finally(() => driver.config.emit('runnerLoopStage', 'finish', userId));"
+                    },
+                    {
+                        "from": "driver.connect('runner').then",
+                        "to": "if (process.env.SIT_OPT_ENGINE_IN_PROCESS === '1' && require.main !== module) {\n    module.exports = async function sitRunUser(userId) {\n        driver.config.emit('runnerLoopStage', 'start');\n        try {\n            await runUser(userId);\n        } finally {\n            driver.config.emit('runnerLoopStage', 'finish', userId);\n        }\n    };\n    return;\n}\n\ndriver.connect('runner').then"
+                    }
+                ]
+            },
+            "dist/processor.js": {
+                "sha256": "46c92edde518cca1c55bcaffe603da08816c380233afaab6e6f2ef82f989eb14",
+                "origin": "SIT T-0015, against https://github.com/screeps/engine (@screeps/engine 4.3.4).",
+                "license": "ISC",
+                "edits": [
+                    {
+                        "from": "driver.connect('processor').then",
+                        "to": "function getRoomData(roomId) {\n    driver.config.emit('processorLoopStage', 'getRoomData', roomId);\n    return q.all([driver.getRoomIntents(roomId), driver.getRoomObjects(roomId), driver.getRoomTerrain(roomId), driver.getGameTime(), driver.getRoomInfo(roomId), driver.getRoomFlags(roomId)]);\n}\n\nfunction processRoomData(roomId, [intents, roomObjects, roomTerrain, gameTime, roomInfo, flags]) {\n    driver.config.emit('processorLoopStage', 'processRoom', roomId);\n    return processRoom(roomId, {intents, roomObjects: roomObjects.objects, users: roomObjects.users, roomTerrain, gameTime, roomInfo, flags});\n}\n\nif (process.env.SIT_OPT_ENGINE_IN_PROCESS === '1' && require.main !== module) {\n    module.exports = async function sitProcessRoom(roomId) {\n        driver.config.emit('processorLoopStage', 'start');\n        try {\n            const data = await getRoomData(roomId);\n            await processRoomData(roomId, data).catch(error => {\n                // Match the queued processor: a simulation error in one room\n                // clears its intents and lets the remaining rooms advance.\n                console.log('Error processing room ' + roomId + ':', _.isObject(error) ? error.stack || error : error);\n            });\n            await driver.clearRoomIntents(roomId);\n        } finally {\n            driver.config.emit('processorLoopStage', 'finish', roomId);\n        }\n    };\n    return;\n}\n\ndriver.connect('processor').then"
+                    },
+                    {
+                        "from": "            driver.config.emit('processorLoopStage', 'getRoomData', _roomId);\n            roomId = _roomId;\n            return q.all([driver.getRoomIntents(_roomId), driver.getRoomObjects(_roomId), driver.getRoomTerrain(_roomId), driver.getGameTime(), driver.getRoomInfo(_roomId), driver.getRoomFlags(_roomId)]);\n        }).then(result => {\n            driver.config.emit('processorLoopStage', 'processRoom', roomId);\n            processRoom(roomId, {\n                intents: result[0],\n                roomObjects: result[1].objects,\n                users: result[1].users,\n                roomTerrain: result[2],\n                gameTime: result[3],\n                roomInfo: result[4],\n                flags: result[5]\n            }).catch",
+                        "to": "            roomId = _roomId;\n            return getRoomData(roomId);\n        }).then(result => {\n            processRoomData(roomId, result).catch"
                     }
                 ]
             }

@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const { createStorageAdapter } = require('./storageAdapter');
 const { loadBotModules } = require('./loadBot');
 const { getFreePort } = require('./port');
@@ -79,7 +80,11 @@ async function prepareServer(opts) {
     // Load native modules only when starting a server, after the snapshot check.
     let ScreepsServer;
     try {
-        ({ ScreepsServer } = require('@cool-andre/screeps-server-mockup'));
+        if (optimizations.engineInProcess) {
+            ({ EngineSession: ScreepsServer } = require('./engineSession'));
+        } else {
+            ({ ScreepsServer } = require('@cool-andre/screeps-server-mockup'));
+        }
     } catch (error) {
         if (
             error.code === 'ERR_DLOPEN_FAILED' ||
@@ -93,23 +98,26 @@ async function prepareServer(opts) {
         }
         throw error;
     }
-    const cacheDir = opts.cacheDir || path.join(__dirname, '..', '.cache', String(process.pid));
+    const cacheKey = optimizations.engineInProcess ? `w-${process.pid}-${randomUUID()}` : String(process.pid);
+    const cacheDir = opts.cacheDir || path.join(__dirname, '..', '.cache', cacheKey);
 
     // screeps-server-mockup writes logs to ./server/logs relative to cwd.
     // Create the directory automatically so users don't have to maintain
     // it manually in their repository.
-    fs.mkdirSync(path.join(process.cwd(), 'server', 'logs'), { recursive: true });
+    if (!optimizations.engineInProcess) {
+        fs.mkdirSync(path.join(process.cwd(), 'server', 'logs'), { recursive: true });
+    }
 
     // Parallel workers can collide on the same ephemeral port: getFreePort
     // has a probe→release window before the storage child binds it. Retry
     // with a fresh port instead of failing the scenario.
-    const maxAttempts = opts.port ? 1 : STORAGE_START_MAX_ATTEMPTS;
+    const maxAttempts = opts.port || optimizations.engineInProcess ? 1 : STORAGE_START_MAX_ATTEMPTS;
     /** @type {ScreepsServer|null} */
     let server = null;
     let engineWatch = null;
     let lastError = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const port = opts.port ?? (await getFreePort());
+        const port = opts.port ?? (optimizations.engineInProcess ? 0 : await getFreePort());
         const candidate = new ScreepsServer({ path: cacheDir, port, sitEngineEnvironment });
         const candidateWatch = attachEngineWatch(candidate);
         try {
@@ -119,10 +127,14 @@ async function prepareServer(opts) {
             break;
         } catch (e) {
             candidateWatch.dispose();
-            try {
-                candidate.stop();
-            } catch {
-                // The server never fully started — nothing to stop.
+            if (optimizations.engineInProcess) {
+                await createDispose(candidate, createStorageAdapter(candidate), cacheDir)();
+            } else {
+                try {
+                    candidate.stop();
+                } catch {
+                    // The server never fully started — nothing to stop.
+                }
             }
             lastError = e;
             if (e.code === 'SIT_STORAGE_RPC_CODEC') {
@@ -141,15 +153,22 @@ async function prepareServer(opts) {
     }
 
     const adapter = createStorageAdapter(server);
+    const dispose = createDispose(server, adapter, cacheDir);
 
     // Compute which borders face adjacent declared rooms
     const adjacencyMap = computeAdjacentBorders(opts.rooms);
 
-    for (const roomName of opts.rooms) {
-        await prepareRoom(adapter, roomName, adjacencyMap[roomName]);
+    try {
+        for (const roomName of opts.rooms) {
+            await prepareRoom(adapter, roomName, adjacencyMap[roomName]);
+        }
+    } catch (error) {
+        engineWatch.dispose();
+        await dispose();
+        throw error;
     }
 
-    return { server, adapter, dispose: createDispose(server, adapter, cacheDir), engineWatch, optimizations };
+    return { server, adapter, dispose, engineWatch, optimizations };
 }
 
 /**
@@ -235,7 +254,7 @@ async function addBot(adapter, username, opts = {}) {
     });
 
     // Normalize rooms to array
-    const roomList = Array.isArray(opts.rooms) ? opts.rooms : [opts.rooms];
+    const roomList = [opts.rooms].flat().filter((room) => room !== undefined && room !== null);
 
     await Promise.all([
         env.set(env.keys.MEMORY + user._id, '{}'),
@@ -458,7 +477,7 @@ function attachEngineWatch(server) {
                         return;
                     }
                     const message = `[${name}] process exited (code: ${code}, signal: ${signal})`;
-                    if (name === 'engine_runner' || name === 'engine_processor') {
+                    if (name === 'engine_runner' || name === 'engine_processor' || name === 'engine_session') {
                         record(message);
                     } else if (code !== 0 || signal !== null) {
                         warn(`${message} — the mock server restarts it automatically`);

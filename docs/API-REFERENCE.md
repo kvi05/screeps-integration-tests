@@ -266,7 +266,7 @@ const world = await createWorld({
 | Field          | Purpose                            |
 | -------------- | ---------------------------------- |
 | `world.report` | Accumulated report (`WorldReport`) |
-| `world.server` | `ScreepsServer` instance           |
+| `world.server` | Runtime server instance            |
 | `world.bots`   | `Record<username, Bot>`            |
 | `world.rooms`  | `Record<name, RoomStatus>`         |
 

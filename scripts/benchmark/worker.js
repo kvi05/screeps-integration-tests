@@ -1,12 +1,80 @@
 'use strict';
 
 const childProcess = require('node:child_process');
+const { promisify } = require('node:util');
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { buildWorkload } = require('./workloads');
 const { summarizeSamples } = require('./stats');
 const { installProbe } = require('./engineRpcProbe');
+const execFile = promisify(childProcess.execFile);
+
+function summarizeProcessSnapshot(roles, rows) {
+    const byPid = new Map(rows.map((row) => [row.pid, row]));
+    const complete = roles.every(([, pid]) => {
+        const row = byPid.get(pid);
+        return row && Number.isFinite(row.cpuMs) && Number.isFinite(row.rssBytes);
+    });
+    return {
+        count: roles.length,
+        complete,
+        roles: roles.map(([role, pid]) => ({ role, pid, ...(byPid.has(pid) ? byPid.get(pid) : { available: false }) })),
+        cpuMs: complete ? roles.reduce((sum, [, pid]) => sum + byPid.get(pid).cpuMs, 0) : null,
+        rssBytes: complete ? roles.reduce((sum, [, pid]) => sum + byPid.get(pid).rssBytes, 0) : null,
+    };
+}
+
+/** Sample only known engine role PIDs; this runs outside timed tick loops. */
+async function sampleEngineProcesses(world) {
+    const roles = Object.entries(world?.server?.processes || {})
+        .map(([role, child]) => [role, Number(child?.pid)])
+        .filter(([, pid]) => Number.isInteger(pid) && pid > 0);
+    if (!roles.length) return { count: 0, roles: [] };
+    let rows = [];
+    try {
+        if (process.platform === 'win32') {
+            const ids = roles.map(([, pid]) => pid).join(',');
+            const script = `$ErrorActionPreference='Stop'; Get-Process -Id ${ids} | Select-Object Id,CPU,WorkingSet64 | ConvertTo-Json -Compress`;
+            const { stdout } = await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+                windowsHide: true,
+            });
+            const value = JSON.parse(stdout || '[]');
+            rows = (Array.isArray(value) ? value : [value]).map(({ Id, CPU, WorkingSet64 }) => ({
+                pid: Number(Id),
+                cpuMs: Number(CPU || 0) * 1000,
+                rssBytes: Number(WorkingSet64 || 0),
+            }));
+        } else {
+            const { stdout } = await execFile('ps', [
+                '-p',
+                roles.map(([, pid]) => pid).join(','),
+                '-o',
+                'pid=,cputime=,rss=',
+            ]);
+            rows = stdout
+                .trim()
+                .split(/\r?\n/)
+                .filter(Boolean)
+                .map((line) => {
+                    const match = line
+                        .trim()
+                        .match(/^(\d+)\s+(?:(\d+)-)?(\d{1,2}:)?(\d{2}):(\d{2})(?:\.(\d+))?\s+(\d+)$/);
+                    if (!match) return null;
+                    const [, pid, days = '0', hoursPart = '0:', minutes, seconds, fraction = '0', rssKb] = match;
+                    const hours = Number(hoursPart.slice(0, -1));
+                    const cpuMs =
+                        (((Number(days) * 24 + hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000 +
+                        Number(`0.${fraction}`) * 1000;
+                    return { pid: Number(pid), cpuMs, rssBytes: Number(rssKb) * 1024 };
+                })
+                .filter(Boolean);
+        }
+    } catch {
+        return summarizeProcessSnapshot(roles, []);
+    }
+    return summarizeProcessSnapshot(roles, rows);
+}
 
 function openEngineWorld(frameworkRoot, options, onTickTimings) {
     const { initializeWorld } = require(path.join(frameworkRoot, 'src/lib/orchestration/initializeWorld'));
@@ -334,6 +402,8 @@ async function runWorker(options, send) {
     const start = performance.now();
     const childTracker = trackWindowsChildren(send, options.measureEngineRpc);
     let world;
+    let processStartSample;
+    let processEndSample;
     let eventLogRpc;
     let roomObjectReads;
     let codeCacheProbe;
@@ -402,6 +472,7 @@ async function runWorker(options, send) {
             }
         }
         phases.setupMs = performance.now() - start;
+        if (options.measureEngineInProcess) processStartSample = await sampleEngineProcesses(world);
         if (!error) {
             if (options.measureEventLogRpc) eventLogRpc = trackEventLogRpc(world.server.common.storage.env);
             if (options.measureRoomObservations)
@@ -471,6 +542,13 @@ async function runWorker(options, send) {
                     }
                 }
                 if (error) break;
+            }
+            if (options.measureEngineInProcess) processEndSample = await sampleEngineProcesses(world);
+            if (
+                options.measureEngineInProcess &&
+                Boolean(options.optimizations?.engineInProcess) !== Boolean(world.server.processes?.engine_session?.pid)
+            ) {
+                throw new Error('Requested engine process layout did not become effective');
             }
             if (error) {
                 status = 'invalid';
@@ -553,6 +631,22 @@ async function runWorker(options, send) {
     }
     return {
         ...progress(),
+        ...(options.measureEngineInProcess && {
+            engineProcess: {
+                requested: Boolean(options.optimizations?.engineInProcess),
+                effective: Boolean(world?.server?.processes?.engine_session?.pid),
+                processCount: processEndSample?.count ?? processStartSample?.count ?? 0,
+                roles: processEndSample?.roles ?? processStartSample?.roles ?? [],
+                cpuMs:
+                    processStartSample?.complete &&
+                    processEndSample?.complete &&
+                    Number.isFinite(processStartSample.cpuMs) &&
+                    Number.isFinite(processEndSample.cpuMs)
+                        ? Math.max(0, processEndSample.cpuMs - processStartSample.cpuMs)
+                        : null,
+                rssBytes: processEndSample?.complete ? processEndSample.rssBytes : null,
+            },
+        }),
         ...(options.measureEngineRpc && { engineRpc: createEngineRpcProbe(engineRpcRecords, ticks) }),
         stage: status === 'ok' ? 'complete' : stage,
         status,
@@ -602,4 +696,6 @@ module.exports = {
     createCodeCacheProbe,
     createEngineRpcProbe,
     trackWindowsChildren,
+    sampleEngineProcesses,
+    summarizeProcessSnapshot,
 };

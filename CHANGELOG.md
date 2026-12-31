@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connection checks that its roles agree on the codec. Both modes preserve the
   existing storage values and API.
 
+- Opt in to a single engine child per world with `engineInProcess`. The runner
+  and processor call local storage directly. Use it in headless and Viewer
+  scenarios, including snapshot restore.
+
 - Opt in to batched per-tick room event log reads with `batchEventLogs`.
   Failed batch reads fall back to individual room reads for the current tick.
 
