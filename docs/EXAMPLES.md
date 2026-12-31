@@ -315,6 +315,18 @@ const rcl = await rclPromise; // 2
 > on the **next** tick. Create the promise, then `world.tick(n)`, then await it. \
 > Use it to read live game state the test doesn't know upfront (`Game`, `find`, `Memory`…).
 
+### Storage RPC through real ticks
+
+The [`runtime-rpc-storage` scenario](../examples/scenarios/runtime-rpc-storage.scenario.js)
+runs a bot through normal engine ticks and checks storage-backed room objects,
+Memory in the environment store, notification intents, and report state. Each
+tick exercises the runner and processor queues. It also publishes the runtime
+restart signal and checks that the next tick continues with the saved Memory.
+Run it with `npm run test:integration -- --only runtime-rpc-storage`. The
+scenario accepts the usual `createWorld` options, including the RPC codec
+optimization setting, so the same gameplay path can be checked with either
+codec.
+
 ## 9. Profiling
 
 **Introduces:** `profiling: true`, reading `report.profileCallgrind`.

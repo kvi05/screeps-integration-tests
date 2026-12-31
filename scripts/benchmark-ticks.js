@@ -21,6 +21,7 @@ const PROFILES = [
     'viewer-objects',
     'viewer-sse',
     'code-cache',
+    'engine-rpc',
 ];
 const strings = [
     'profile',
@@ -51,6 +52,7 @@ const HELP = `Usage: node scripts/benchmark-ticks.js [options]
                        viewer-objects pairs Viewer shared object reads off/on.
                        viewer-sse pairs SSE serialization off/on for 0, 1 and 3 clients.
                        code-cache pairs active-code caching off/on and forces engineRpcV8 off.
+                       engine-rpc pairs JSON/V8 framing with code cache off.
   --workload <id>      Repeat for multiple workloads. Choices:
                        ${IDS.join(', ')}
   --quick              1 run per variant, 3 warmup ticks, 8 measured ticks
@@ -92,15 +94,19 @@ function parseOptions(args, env = process.env) {
         values.workload ??
         (profile === 'code-cache'
             ? ['code-cache-small', 'code-cache-large', 'code-cache-multi']
-            : profile === 'viewer-objects'
-              ? ['viewer-100objects-1room', 'simple-25rooms']
-              : ['baseline', 'event-logs', 'room-observations', 'viewer-sse'].includes(profile)
-                ? ['simple-1room', 'simple-25rooms']
-                : [defaultWorkload]);
+            : profile === 'engine-rpc'
+              ? ['rpc-v8-small', 'rpc-v8-dense']
+              : profile === 'viewer-objects'
+                ? ['viewer-100objects-1room', 'simple-25rooms']
+                : ['baseline', 'event-logs', 'room-observations', 'viewer-sse'].includes(profile)
+                  ? ['simple-1room', 'simple-25rooms']
+                  : [defaultWorkload]);
     if (!workloads.every((id) => IDS.includes(id))) throw new Error(`--workload must be one of ${IDS.join(', ')}`);
     if (profile === 'baseline' && values.candidate) throw new Error('--candidate requires a specific profile');
     if (
-        ['event-logs', 'room-observations', 'viewer-objects', 'viewer-sse', 'code-cache'].includes(profile) &&
+        ['event-logs', 'room-observations', 'viewer-objects', 'viewer-sse', 'code-cache', 'engine-rpc'].includes(
+            profile,
+        ) &&
         values.candidate
     ) {
         throw new Error(`${profile} compares flags in one checkout`);

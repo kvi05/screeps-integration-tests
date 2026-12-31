@@ -78,7 +78,6 @@ async function checkPackage(root, compareCheckout) {
 }
 
 checkPackage(path.resolve(process.argv[2]), process.argv.includes('--compare-checkout')).then(
-    // The vendor storage client can schedule a reconnect after the direct smoke world is disposed.
     () => process.exit(0),
     (error) => {
         console.error(error);

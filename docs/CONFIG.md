@@ -107,8 +107,8 @@ Each switch is independent. All default to `false`. Set boolean values in
 `optimizations`, or use the corresponding environment variable with the string
 `0` (off) or `1` (on). Other environment values are errors.
 The installed mockup passes engine switches to its roles when they start.
-The installed engine patches implement `engineCodeCache`. The remaining engine
-switches are reserved for later patches.
+The installed engine patches implement `engineCodeCache` and `engineRpcV8`.
+The remaining engine switches are reserved for later patches.
 
 | Config key                     | Environment variable                      |
 | ------------------------------ | ----------------------------------------- |
@@ -190,6 +190,16 @@ subscriptions. Each tick still reads Memory, segments and console commands and
 copies the runtime payload into the isolate. Code publishers should supply a
 higher timestamp to trigger the driver's isolate reset. With the switch off,
 the runner reads active code from storage on every tick.
+
+With `engineRpcV8` enabled, the separate storage, main, runner and processor
+roles use V8 serialization for storage RPC payloads. Each connection checks
+the configured codec before sending ordinary RPCs. A mismatch identifies the
+client role and the configured codecs. Connections repeat the check after a
+storage restart. The four-byte frame length, storage API and JSON value
+semantics are unchanged. For example, undefined object properties are omitted,
+undefined array entries become `null`, and Buffers use their JSON shape. The
+switch defaults to `false` for JSON payloads and is independent of
+`engineCodeCache` and engine execution mode.
 
 ## CLI flags
 

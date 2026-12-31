@@ -125,6 +125,9 @@ async function prepareServer(opts) {
                 // The server never fully started — nothing to stop.
             }
             lastError = e;
+            if (e.code === 'SIT_STORAGE_RPC_CODEC') {
+                break;
+            }
             if (attempt < maxAttempts) {
                 console.error(
                     `[prepareServer] storage startup failed (attempt ${attempt}/${maxAttempts}): ` +
@@ -395,16 +398,17 @@ function attachEngineWatch(server) {
      * Records the first fatal engine failure and rejects `death`.
      *
      * @param {string} message
+     * @param {FrameworkError} [error]
      * @returns {void}
      */
-    function record(message) {
+    function record(message, error = new FrameworkError('ENGINE_CRASH', '', {}, [message, HINT])) {
         if (disposed || settled) {
             return;
         }
         settled = true;
         errors.push(message);
         console.error(`[engineWatch] ${message}`);
-        rejectDeath(new FrameworkError('ENGINE_CRASH', '', {}, [message, HINT]));
+        rejectDeath(error);
     }
 
     // Intercept mockup 'error' events: without a listener they would kill
@@ -413,6 +417,9 @@ function attachEngineWatch(server) {
     // below are responsible for failing fast on engine deaths.
     server.on('error', (message) => {
         warn(`mock server error: ${message}`);
+    });
+    server.on('storageRpcError', (message) => {
+        record(message, new FrameworkError('ENGINE_STORAGE_RPC_CODEC', '', { title: message }));
     });
 
     return {

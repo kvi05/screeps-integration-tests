@@ -105,9 +105,6 @@ let activeInterceptor = null;
  * (e.g. from the global crash guards after the scenario has already
  * finished) are ignored — the worker is already on its way out.
  *
- * process.exit() is still necessary: server.stop() does not fully release
- * storage (file descriptor leak).
- *
  * @param {WorkerMessage} message
  * @returns {void}
  */
@@ -317,9 +314,7 @@ function installGlobalGuards() {
  *
  * The worker terminates itself via sendFinalMessage(): the process exits in
  * the send callback, once the final message is flushed to the IPC channel.
- * process.exit() is still necessary, because server.stop() does not fully
- * release storage (file descriptor leak). Global guards convert any uncaught
- * error into a `fail` message with a real stack instead of a bare exit.
+ * Global guards convert uncaught errors into a `fail` message with a stack.
  *
  * @example
  * // Run from bin/screeps-integration-tests.js:

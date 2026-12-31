@@ -60,6 +60,8 @@ describe('benchmark workloads', () => {
             'code-cache-small',
             'code-cache-large',
             'code-cache-multi',
+            'rpc-v8-small',
+            'rpc-v8-dense',
         ]);
         expect(buildWorkload({ workload: 'simple-1room' }).inputs.roomCount).toBe(1);
         expect(buildWorkload({ workload: 'simple-25rooms' }).inputs.botCount).toBe(1);
@@ -83,6 +85,23 @@ describe('benchmark workloads', () => {
             botCount: 4,
             dense: true,
         });
+        expect(buildWorkload({ workload: 'rpc-v8-small' }).inputs).toMatchObject({
+            roomCount: 1,
+            botCount: 1,
+            dense: false,
+        });
+        expect(buildWorkload({ workload: 'rpc-v8-small' }).inputs.bundleBytes).toBeLessThan(1024);
+        const rpcDense = buildWorkload({ workload: 'rpc-v8-dense' });
+        expect(rpcDense.inputs).toMatchObject({
+            roomCount: 25,
+            botCount: 4,
+            dense: true,
+            bundleBytes: 1536 * 1024,
+        });
+        expect(rpcDense.worldOptions.bots[0].modules.main).toContain('creep.harvest');
+        expect(Buffer.byteLength(rpcDense.worldOptions.bots[0].modules['rpc-payload'])).toBeGreaterThan(
+            1536 * 1024 - 1024,
+        );
         expect(dense.inputs.objectCounts).toMatchObject({ structuresPerRoom: 29, creepsPerRoom: 6, sourcesPerRoom: 2 });
         const viewer100 = buildWorkload({ workload: 'viewer-100objects-1room' });
         const viewer25 = buildWorkload({ workload: 'simple-25rooms' });

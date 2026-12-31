@@ -59,6 +59,12 @@ startup phase before changing retry, timeout or teardown behavior.
   `sitEngineEnvironment`. The versioned mockup patch merges them into each
   child's environment in `startProcess`, including restarts. Read the instance
   options in main-role patches and preserve the parent environment.
+- For `engineRpcV8`, negotiate over JSON before using the configured frame
+  codec. Bind the main client to the instance port and settings. Carry the
+  role in codec errors, preserve JSON value semantics, reject pending requests
+  on close, and renegotiate with the same settings on reconnect. Disposal must
+  close the owned main connection and cancel its retry timer. The runner must
+  retry its queue loop after a failed fetch or acknowledgement during reconnect.
 
 ## Verify by failure mode
 
@@ -75,3 +81,6 @@ separately from ticks. Verify identical active rooms, game time and final bot Me
 For active-code changes, run the `runtime-code-change` scenario and the
 `code-cache` benchmark profile. Check cold, warm and post-update reads and
 compare full tick time only for paired runs with matching state.
+For RPC codec changes, run `tests/engineRpcV8.test.js`, the `runtime-rpc-storage`
+scenario in both modes and the `engine-rpc` benchmark profile. Check `runtime-isolation`
+and `snapshot-flow` with V8 enabled as well.

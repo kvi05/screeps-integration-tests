@@ -305,7 +305,7 @@
  * @property {boolean} viewerSharedObjectRead
  * @property {boolean} viewerSingleSseSerialization
  * @property {boolean} engineCodeCache
- * @property {boolean} engineRpcV8
+ * @property {boolean} engineRpcV8 — use V8 storage RPC payloads after codec negotiation
  * @property {boolean} engineInProcess
  * @property {boolean} engineRoomGuard
  * @property {boolean} engineResetActiveRooms

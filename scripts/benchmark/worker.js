@@ -6,6 +6,7 @@ const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { buildWorkload } = require('./workloads');
 const { summarizeSamples } = require('./stats');
+const { installProbe } = require('./engineRpcProbe');
 
 function openEngineWorld(frameworkRoot, options, onTickTimings) {
     const { initializeWorld } = require(path.join(frameworkRoot, 'src/lib/orchestration/initializeWorld'));
@@ -90,6 +91,43 @@ function createCodeCacheProbe(filePath) {
             };
         },
     };
+}
+
+function createEngineRpcProbe(records, ticks) {
+    const frames = {};
+    const cpu = {};
+    for (const record of records) {
+        const role = record.role;
+        cpu[role] = (cpu[role] || 0) + (record.cpuMicros || 0) / 1000;
+        for (const [direction, values] of Object.entries(record.frames || {})) {
+            const aggregate = (frames[direction] ||= { frames: 0, bytes: 0, byCodec: { json: 0, v8: 0 } });
+            aggregate.frames += values.frames || 0;
+            aggregate.bytes += values.bytes || 0;
+            aggregate.byCodec.json += values.byCodec?.json || 0;
+            aggregate.byCodec.v8 += values.byCodec?.v8 || 0;
+        }
+    }
+    return {
+        measuredTicks: ticks,
+        cpuMsByProcess: Object.fromEntries(
+            Object.entries(cpu).map(([role, cpuMs]) => [role, { cpuMs, cpuMsPerTick: cpuMs / ticks }]),
+        ),
+        framedBytes: Object.fromEntries(
+            Object.entries(frames).map(([direction, values]) => [
+                direction,
+                { ...values, bytesPerTick: values.bytes / ticks },
+            ]),
+        ),
+    };
+}
+
+function loadEngineRpcModule(frameworkRoot) {
+    const { createRequire } = require('node:module');
+    const rootRequire = createRequire(path.join(frameworkRoot, 'package.json'));
+    const mockupRequire = createRequire(rootRequire.resolve('@cool-andre/screeps-server-mockup/package.json'));
+    const driverRequire = createRequire(mockupRequire.resolve('@screeps/driver/package.json'));
+    const commonRequire = createRequire(driverRequire.resolve('@screeps/common/package.json'));
+    return commonRequire('./lib/rpc');
 }
 
 /** Times rooms.objects reads and estimates returned JSON payload size per tick. */
@@ -198,8 +236,10 @@ async function runSteps(world, count, steps, timing, checkpoint, eventLogRpc, ro
     return null;
 }
 
-function trackWindowsChildren(send) {
-    if (process.platform !== 'win32') return () => {};
+function trackWindowsChildren(send, measureEngineRpc = false) {
+    const probeChildren = new Map();
+    const pending = new Map();
+    let commandId = 0;
     // The parent can still clean up known server children if the worker exits
     // before taskkill can discover its process tree, including during setup.
     const fork = childProcess.fork;
@@ -210,10 +250,74 @@ function trackWindowsChildren(send) {
             notify(true);
             child.once('exit', () => notify(false));
         }
+        if (measureEngineRpc) {
+            const onMessage = (message) => {
+                if (!message || !['benchmark:engine-rpc-ready', 'benchmark:engine-rpc-sample'].includes(message.type))
+                    return;
+                if (message.role && message.pid) probeChildren.set(message.pid, { child, role: message.role });
+                const request = pending.get(message.commandId);
+                if (!request || !request.expected.has(message.pid)) return;
+                request.expected.delete(message.pid);
+                request.responses.push(message);
+                if (request.expected.size === 0) {
+                    clearTimeout(request.timer);
+                    pending.delete(message.commandId);
+                    request.resolve({ responses: request.responses, missing: false });
+                }
+            };
+            child.on('message', onMessage);
+            child.once('exit', () => {
+                probeChildren.delete(child.pid);
+                for (const [id, request] of pending) {
+                    if (!request.expected.delete(child.pid)) continue;
+                    if (request.expected.size === 0) {
+                        clearTimeout(request.timer);
+                        pending.delete(id);
+                        request.resolve({ responses: request.responses, missing: true });
+                    }
+                }
+            });
+        }
         return child;
     };
-    return () => {
-        childProcess.fork = fork;
+    return {
+        restore() {
+            childProcess.fork = fork;
+        },
+        async command(command) {
+            if (!measureEngineRpc) return { responses: [], missing: true };
+            const targets = [...probeChildren.values()];
+            if (!targets.length) return { responses: [], missing: true };
+            const id = ++commandId;
+            return new Promise((resolve) => {
+                const request = { expected: new Set(targets.map(({ child }) => child.pid)), responses: [], resolve };
+                request.timer = setTimeout(() => {
+                    pending.delete(id);
+                    resolve({ responses: request.responses, missing: true });
+                }, 5000);
+                pending.set(id, request);
+                for (const { child } of targets) {
+                    try {
+                        child.send({ type: 'benchmark:engine-rpc', command, commandId: id }, (error) => {
+                            if (!error) return;
+                            request.expected.delete(child.pid);
+                            if (request.expected.size === 0) {
+                                clearTimeout(request.timer);
+                                pending.delete(id);
+                                resolve({ responses: request.responses, missing: true });
+                            }
+                        });
+                    } catch {
+                        request.expected.delete(child.pid);
+                    }
+                }
+                if (request.expected.size === 0) {
+                    clearTimeout(request.timer);
+                    pending.delete(id);
+                    resolve({ responses: request.responses, missing: true });
+                }
+            });
+        },
     };
 }
 
@@ -228,11 +332,13 @@ async function runWorker(options, send) {
         : undefined;
     const phases = {};
     const start = performance.now();
-    const restoreFork = trackWindowsChildren(send);
+    const childTracker = trackWindowsChildren(send, options.measureEngineRpc);
     let world;
     let eventLogRpc;
     let roomObjectReads;
     let codeCacheProbe;
+    let engineRpcRecords = [];
+    let mainRpcProbe;
     let inputs;
     let validation;
     let stage = 'setup';
@@ -254,10 +360,15 @@ async function runWorker(options, send) {
 
     try {
         const load = buildWorkload({ workload, bundlePath, frameworkRoot });
+        if (options.measureEngineRpc) {
+            mainRpcProbe = installProbe({ role: 'main', rpcModule: loadEngineRpcModule(frameworkRoot), ipc: false });
+        }
         inputs = {
             ...load.inputs,
             metrics,
-            ...(options.measureCodeCache ? { benchmarkSettings: { runnerThreads: 1 } } : {}),
+            ...(options.measureCodeCache || options.measureEngineRpc
+                ? { benchmarkSettings: { runnerThreads: 1 } }
+                : {}),
         };
         const worldOptions = {
             ...load.worldOptions,
@@ -321,6 +432,11 @@ async function runWorker(options, send) {
                 }
                 stage = phase;
                 checkpoint();
+                if (phase === 'measured' && options.measureEngineRpc) {
+                    mainRpcProbe.start();
+                    const started = await childTracker.command('start');
+                    if (started.missing || !started.responses.length) throw new Error('RPC probe start barrier failed');
+                }
                 error = await runSteps(
                     world,
                     count,
@@ -331,6 +447,29 @@ async function runWorker(options, send) {
                     roomObjectReads,
                     readCodeSample,
                 );
+                if (phase === 'measured' && options.measureEngineRpc) {
+                    const stopped = await childTracker.command('stop');
+                    engineRpcRecords = stopped.responses
+                        .filter((record) => record.type === 'benchmark:engine-rpc-sample')
+                        .map(({ type: _type, commandId: _commandId, ...record }) => record);
+                    engineRpcRecords.push(mainRpcProbe.stop());
+                    if (stopped.missing || !engineRpcRecords.length) throw new Error('RPC probe stop barrier failed');
+                    const rpcMeasurement = createEngineRpcProbe(engineRpcRecords, count);
+                    const expectedCodec = options.optimizations.engineRpcV8 ? 'v8' : 'json';
+                    const requiredRoles = ['main', 'runner', 'processor', 'storage'];
+                    const directions = ['clientsToStorage', 'storageToClients'];
+                    if (
+                        requiredRoles.some((role) => !rpcMeasurement.cpuMsByProcess[role]) ||
+                        directions.some(
+                            (direction) =>
+                                !rpcMeasurement.framedBytes[direction]?.frames ||
+                                !rpcMeasurement.framedBytes[direction].byCodec[expectedCodec] ||
+                                rpcMeasurement.framedBytes[direction].byCodec[expectedCodec === 'v8' ? 'json' : 'v8'],
+                        )
+                    ) {
+                        throw new Error('RPC probe did not observe the selected codec in every required role');
+                    }
+                }
                 if (error) break;
             }
             if (error) {
@@ -409,9 +548,17 @@ async function runWorker(options, send) {
                 phases.teardownMs = performance.now() - teardownStart;
             }
         }
-        restoreFork();
+        childTracker.restore();
+        mainRpcProbe?.dispose();
     }
-    return { ...progress(), stage: status === 'ok' ? 'complete' : stage, status, error, validation };
+    return {
+        ...progress(),
+        ...(options.measureEngineRpc && { engineRpc: createEngineRpcProbe(engineRpcRecords, ticks) }),
+        stage: status === 'ok' ? 'complete' : stage,
+        status,
+        error,
+        validation,
+    };
 }
 
 async function updateBenchmarkCode(world) {
@@ -453,4 +600,6 @@ module.exports = {
     summarizePhase,
     trackRoomObjectReads,
     createCodeCacheProbe,
+    createEngineRpcProbe,
+    trackWindowsChildren,
 };

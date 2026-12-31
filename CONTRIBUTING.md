@@ -180,6 +180,7 @@ contains the machine, revisions, settings and individual measurements.
 | `viewer-objects`    | Paired Viewer runs with shared `rooms.objects` reads disabled/enabled, one loopback SSE client, and matched 100-object workloads in 1/25 rooms.  |
 | `viewer-sse`        | Paired Viewer runs with shared SSE frame serialization disabled/enabled. Uses 1/25 rooms with zero, one and three loopback clients.              |
 | `code-cache`        | Paired headless runs with active code caching off/on and JSON RPC. Uses a small module, a 1.5 MiB module and a four-bot world.                   |
+| `engine-rpc`        | Paired JSON and V8 storage RPC runs in separate processes, with the code cache off. Uses one small bot and a 25-room world with a large bundle.  |
 | `suite`             | Batch of fresh headless worlds and total wall time. Use `--jobs N` and `--scenarios N`.                                                          |
 
 The `simple-1room` and `simple-25rooms` workloads run one bot that records
@@ -195,6 +196,7 @@ node scripts/benchmark-ticks.js --profile viewer --workload simple-25rooms --qui
 node scripts/benchmark-ticks.js --profile viewer-objects --runs 3 --warmup 6 --ticks 40 --output ticks-viewer-objects.json
 node scripts/benchmark-ticks.js --profile viewer-sse --runs 3 --warmup 4 --ticks 25 --output ticks-viewer-sse.json
 node scripts/benchmark-ticks.js --profile code-cache --runs 5 --warmup 10 --ticks 50 --output ticks-code-cache.json
+node scripts/benchmark-ticks.js --profile engine-rpc --runs 5 --warmup 10 --ticks 50 --output ticks-engine-rpc.json
 node scripts/benchmark-ticks.js --profile suite --jobs 2 --scenarios 4 --workload simple-1room --quick
 ```
 
@@ -206,6 +208,15 @@ bot continues with the new code and its previous Memory. Paired comparisons
 use matching game state and full headless tick times. The probe runs bots
 sequentially within the runner to avoid a cold-start race in the vendor's
 accessible-room cache. Storage, runner and processor remain separate processes.
+
+The `engine-rpc` profile pairs JSON and V8 on a small one-room workload and
+a 25-room workload with a 1.5 MiB module. It keeps active code caching off
+and storage, runner and processor in separate processes. Both variants run one
+bot at a time in the runner to avoid the vendor's cold accessible-room cache
+race. The probe verifies the effective codec and reports warm tick time,
+bytes per tick in each direction including frame headers, and CPU time per role. Validate matching
+game-state fingerprints before interpreting the measurements. In an engine
+mode that calls storage directly, those calls contribute no socket frames.
 
 The `room-observations` profile keeps `batchEventLogs` at the resolved
 `SIT_OPT_BATCH_EVENT_LOGS` setting for every variant. It pairs the

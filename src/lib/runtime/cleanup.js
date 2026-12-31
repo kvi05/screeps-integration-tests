@@ -85,9 +85,8 @@ async function waitForProcessExit(proc, timeoutMs) {
 /**
  * Creates a single safe dispose function for runtime phases.
  *
- * Stops server child processes, waits for them to exit, and
- * removes the cache directory. This prevents storage/engine
- * process leaks and port conflicts between sequential runs.
+ * Closes the main storage connection, stops and joins the server's child
+ * processes, and removes the cache directory.
  *
  * @param {import('../types').ScreepsServer} server
  * @param {import('./storageAdapter').StorageAdapter} adapter
@@ -96,6 +95,7 @@ async function waitForProcessExit(proc, timeoutMs) {
  */
 function createDispose(server, adapter, cacheDir) {
     return async () => {
+        server.disconnectStorage?.();
         const processes = adapter.getProcesses();
 
         for (const proc of processes) {

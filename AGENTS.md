@@ -95,6 +95,12 @@ them, discard superseded reads, clear entries on runtime restart and release
 subscriptions on connection close. The disabled path reads `users.code` every
 tick. Preserve the driver's timestamp, Memory, segments and console handling.
 
+With `engineRpcV8`, use a JSON codec check at each connection before sending
+application frames. Main uses the instance setting and child roles use the
+forwarded environment. Keep the four-byte frame length and JSON value
+semantics in both modes. Surface mismatches with the role, reuse the settings
+on reconnect, and cancel the main client's reconnect when disposing its server.
+
 ## Choose a project skill
 
 Read the skill for the behavior you are changing. Follow a second skill when a

@@ -89,6 +89,18 @@ describe('attachEngineWatch', () => {
         expect(watch.errors[0]).toContain('SIGABRT');
     });
 
+    test('surfaces a codec mismatch reported by a role before child exit listeners attach', async () => {
+        const server = fakeServer();
+        const watch = attachEngineWatch(server);
+        const message = '[runner] Storage RPC codec mismatch: client=json, storage=v8';
+
+        server.emit('storageRpcError', message);
+
+        const tick = new Promise(() => {});
+        await expect(watch.race(tick)).rejects.toMatchObject({ code: 'ENGINE_STORAGE_RPC_CODEC', message });
+        expect(watch.errors).toEqual([message]);
+    });
+
     test('records an engine_processor exit with code 0 mid-run as fatal', async () => {
         const child = new EventEmitter();
         child.pid = 4243;

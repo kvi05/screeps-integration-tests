@@ -113,7 +113,8 @@ describe('createDispose', () => {
         expect(typeof dispose).toBe('function');
     });
 
-    it('kills all processes and removes cache dir', async () => {
+    it('disconnects storage before killing the processes and removing the cache dir', async () => {
+        const disconnectStorage = jest.fn();
         const kill1 = jest.fn();
         const kill2 = jest.fn();
         const proc1 = { kill: kill1 };
@@ -123,11 +124,13 @@ describe('createDispose', () => {
         const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dispose-test-'));
         fs.writeFileSync(path.join(cacheDir, 'dummy.txt'), 'data');
 
-        const dispose = createDispose({}, adapter, cacheDir);
+        const dispose = createDispose({ disconnectStorage }, adapter, cacheDir);
         await dispose();
 
+        expect(disconnectStorage).toHaveBeenCalledTimes(1);
         expect(kill1).toHaveBeenCalled();
         expect(kill2).toHaveBeenCalled();
+        expect(disconnectStorage.mock.invocationCallOrder[0]).toBeLessThan(kill1.mock.invocationCallOrder[0]);
         expect(fs.existsSync(cacheDir)).toBe(false);
     });
 

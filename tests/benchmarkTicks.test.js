@@ -2,7 +2,13 @@
 
 const { parseOptions } = require('../scripts/benchmark-ticks');
 const { planSeries } = require('../scripts/benchmark/series');
-const { runSteps, summarizePhase, trackRoomObjectReads, createCodeCacheProbe } = require('../scripts/benchmark/worker');
+const {
+    runSteps,
+    summarizePhase,
+    trackRoomObjectReads,
+    createCodeCacheProbe,
+    createEngineRpcProbe,
+} = require('../scripts/benchmark/worker');
 
 test('the default baseline creates five fresh alternating pairs for both real workloads', () => {
     const options = parseOptions([]);
@@ -94,6 +100,59 @@ test('code-cache rejects an external candidate checkout because variants share o
     expect(() => parseOptions(['--profile', 'code-cache', '--candidate', '.'])).toThrow(
         'code-cache compares flags in one checkout',
     );
+});
+
+test('engine-rpc profile pairs only JSON/V8 framing on two fixed multi-process workloads', () => {
+    const options = parseOptions(['--profile', 'engine-rpc', '--runs', '2'], {
+        SIT_OPT_ENGINE_RPC_V8: '1',
+        SIT_OPT_ENGINE_CODE_CACHE: '1',
+    });
+    const { matrix, trials } = planSeries(options);
+    expect(matrix.map(({ workload }) => workload)).toEqual(['rpc-v8-small', 'rpc-v8-dense']);
+    expect(trials).toHaveLength(8);
+    for (const group of matrix) {
+        expect(group.variants.map(({ id }) => id)).toEqual(['json', 'v8']);
+        expect(group.variants.map(({ optimizations }) => optimizations.engineRpcV8)).toEqual([false, true]);
+        expect(group.variants.every(({ optimizations }) => optimizations.engineCodeCache === false)).toBe(true);
+        expect(group.variants.every(({ optimizations }) => optimizations.engineInProcess === false)).toBe(true);
+        expect(group.variants.every(({ mode }) => mode === 'headless')).toBe(true);
+    }
+    expect(trials.slice(0, 4).map(({ pair, variant }) => [pair, variant.id])).toEqual([
+        [1, 'json'],
+        [1, 'v8'],
+        [2, 'v8'],
+        [2, 'json'],
+    ]);
+});
+
+test('engine-rpc summarizes framed bytes and role CPU without payloads', () => {
+    expect(
+        createEngineRpcProbe(
+            [
+                {
+                    role: 'runner',
+                    cpuMicros: 24000,
+                    frames: { clientsToStorage: { frames: 4, bytes: 800, byCodec: { json: 0, v8: 800 } } },
+                },
+                {
+                    role: 'storage',
+                    cpuMicros: 12000,
+                    frames: { storageToClients: { frames: 4, bytes: 300, byCodec: { json: 0, v8: 300 } } },
+                },
+            ],
+            4,
+        ),
+    ).toMatchObject({
+        measuredTicks: 4,
+        cpuMsByProcess: {
+            runner: { cpuMs: 24, cpuMsPerTick: 6 },
+            storage: { cpuMs: 12, cpuMsPerTick: 3 },
+        },
+        framedBytes: {
+            clientsToStorage: { frames: 4, bytes: 800, bytesPerTick: 200, byCodec: { v8: 800 } },
+            storageToClients: { frames: 4, bytes: 300, bytesPerTick: 75, byCodec: { v8: 300 } },
+        },
+    });
 });
 
 test('code-cache probe consumes per-tick records once and aggregates several bots', () => {

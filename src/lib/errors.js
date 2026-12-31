@@ -213,6 +213,12 @@ const ERROR_CONTEXTS = {
             '  3. If the problem persists, delete the lock file next to the snapshot and run again.',
         docs: 'docs/GETTING-STARTED.md',
     },
+    ENGINE_STORAGE_RPC_CODEC: {
+        title: 'Storage RPC codec error',
+        why: 'An engine role could not establish or use the configured storage RPC codec.',
+        how: 'Verify that all roles use the same SIT_OPT_ENGINE_RPC_V8 setting and start SIT again.',
+        docs: 'docs/CONFIG.md#optimization-switches',
+    },
     ENGINE_CRASH: {
         title: 'The mock server engine crashed',
         why:

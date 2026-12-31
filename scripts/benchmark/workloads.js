@@ -16,6 +16,8 @@ const IDS = Object.freeze([
     'code-cache-small',
     'code-cache-large',
     'code-cache-multi',
+    'rpc-v8-small',
+    'rpc-v8-dense',
 ]);
 const SYNTHETIC_BYTES = 1024 * 1024;
 const CODE_CACHE_LARGE_BYTES = 1536 * 1024;
@@ -41,12 +43,20 @@ function denseBundle() {
     ].join('\n');
 }
 
-function syntheticParts() {
+function syntheticParts(dense = false) {
     return {
         header: ["'use strict';", "const BENCHMARK_PAYLOAD = '"].join('\n'),
         footer: [
             "';",
             'module.exports.loop = function () {',
+            ...(dense
+                ? [
+                      '  for (const creep of Object.values(Game.creeps)) {',
+                      '    const source = creep.pos.findClosestByRange(FIND_SOURCES);',
+                      '    if (source) creep.harvest(source);',
+                      '  }',
+                  ]
+                : []),
             '  Memory.benchmarkTick = Game.time;',
             '  Memory.benchmarkPayloadBytes = BENCHMARK_PAYLOAD.length;',
             '};',
@@ -54,8 +64,17 @@ function syntheticParts() {
     };
 }
 
-function syntheticBundle(bytes = SYNTHETIC_BYTES) {
-    const { header, footer } = syntheticParts();
+function syntheticBundle(bytes = SYNTHETIC_BYTES, dense = false) {
+    const { header, footer } = syntheticParts(dense);
+    return header + 'x'.repeat(bytes - Buffer.byteLength(header) - Buffer.byteLength(footer)) + footer;
+}
+
+function paddedModule(bytes) {
+    const header = "'use strict';\n/* benchmark RPC payload\n";
+    const footer = '\n*/\nmodule.exports = {};';
+    if (bytes <= Buffer.byteLength(header) + Buffer.byteLength(footer)) {
+        throw new RangeError('RPC payload module is too small');
+    }
     return header + 'x'.repeat(bytes - Buffer.byteLength(header) - Buffer.byteLength(footer)) + footer;
 }
 
@@ -159,28 +178,36 @@ async function readTick(world) {
  */
 function buildWorkload({ workload, bundlePath }) {
     if (!IDS.includes(workload)) throw new Error(`Unknown workload '${workload}'. Choose: ${IDS.join(', ')}`);
-    const codeCache = workload.startsWith('code-cache-');
     const roomCount =
-        workload.endsWith('1room') || workload === 'code-cache-small' || workload === 'code-cache-large' ? 1 : 25;
-    const dense = workload === 'dense-25rooms' || workload === 'code-cache-multi';
+        workload.endsWith('1room') ||
+        workload === 'code-cache-small' ||
+        workload === 'code-cache-large' ||
+        workload === 'rpc-v8-small'
+            ? 1
+            : 25;
+    const dense = workload === 'dense-25rooms' || workload === 'code-cache-multi' || workload === 'rpc-v8-dense';
     const viewerRoadCount = workload === 'viewer-100objects-1room' ? 96 : 0;
     const synthetic = workload.startsWith('synthetic-') || workload === 'code-cache-large';
+    const rpcDense = workload === 'rpc-v8-dense';
     const codeCacheMulti = workload === 'code-cache-multi';
     const syntheticBytes = workload === 'code-cache-large' ? CODE_CACHE_LARGE_BYTES : SYNTHETIC_BYTES;
     const code = bundlePath
         ? fs.readFileSync(path.resolve(bundlePath), 'utf8')
         : synthetic
-          ? syntheticBundle(codeCache ? syntheticBytes : SYNTHETIC_BYTES)
+          ? syntheticBundle(syntheticBytes, dense)
           : dense
             ? denseBundle()
             : simpleBundle();
-    const { header, footer } = syntheticParts();
+    const modules = { main: code };
+    if (rpcDense) modules['rpc-payload'] = paddedModule(CODE_CACHE_LARGE_BYTES - Buffer.byteLength(code));
+    const bundleBytes = Object.values(modules).reduce((sum, module) => sum + Buffer.byteLength(module), 0);
+    const { header, footer } = syntheticParts(dense && synthetic);
     const rooms = Array.from({ length: roomCount }, (_, i) => roomName(i));
     const botCount = dense || codeCacheMulti ? 4 : 1;
     const bots = Array.from({ length: botCount }, (_, i) => ({
         username: `benchmark-${i + 1}`,
         rooms: rooms.filter((_room, roomIndex) => roomIndex % botCount === i),
-        modules: { main: code },
+        modules: { ...modules },
     }));
     const worldOptions = {
         rooms: rooms.map((name) => makeRoom(name, dense, viewerRoadCount)),
@@ -193,7 +220,7 @@ function buildWorkload({ workload, bundlePath }) {
         roomCount,
         botCount,
         dense,
-        bundleBytes: Buffer.byteLength(code),
+        bundleBytes,
         syntheticPayloadBytes:
             synthetic && !bundlePath ? syntheticBytes - Buffer.byteLength(header) - Buffer.byteLength(footer) : null,
         localBundle: Boolean(bundlePath),

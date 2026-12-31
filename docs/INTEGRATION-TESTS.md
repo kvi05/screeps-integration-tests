@@ -134,6 +134,18 @@ fingerprints. Startup rejects partial or incompatible sets.
 See [engine installation](../CONTRIBUTING.md#engine-installation) for updates.
 Benchmark results distinguish requested and effective settings.
 
+Storage and its clients check `engineRpcV8` during connection setup with a
+JSON control exchange. The main client uses the mockup instance options,
+and the child roles use the environment supplied by that instance. Application
+frames retain the same four-byte length header. V8 mode normalizes payloads to
+their JSON value semantics before encoding. Reconnects reuse the connection's
+settings and restore regular pub/sub subscriptions. Closing a connection
+rejects pending requests. The runner backs off and retries its queue loop
+after a failed fetch or acknowledgement. Runtime disposal cancels reconnects
+for that server.
+Codec errors from the child roles reach the engine watch so the next guarded
+operation rejects with the role and codec diagnostic.
+
 ### Tool and storage interfaces
 
 `src/runScenario.js` installs a worker-scoped `TickInterceptor` through
